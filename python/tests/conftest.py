@@ -1,0 +1,32 @@
+import pytest
+
+from flappy_rl import FlappyBirdEnv
+
+
+def pytest_addoption(parser):
+    parser.addoption("--backend", default="mock", choices=["mock", "unity"],
+                     help="Ortak testlerin çalışacağı ortam")
+    parser.addoption("--unity-exe", default=None,
+                     help="flappybird.exe yolu (boş: Unity Editor'a bağlan)")
+
+
+@pytest.fixture(scope="session")
+def backend_name(request):
+    return request.config.getoption("--backend")
+
+
+@pytest.fixture(scope="session")
+def _session_env(request, backend_name):
+    # Unity'yi her test için yeniden başlatmak yavaş: tek ortam paylaşılır.
+    kwargs = {}
+    if backend_name == "unity":
+        kwargs["exe_path"] = request.config.getoption("--unity-exe")
+    env = FlappyBirdEnv(backend_name, **kwargs)
+    yield env
+    env.close()
+
+
+@pytest.fixture
+def env(_session_env):
+    _session_env.max_episode_steps = 10_000
+    return _session_env
