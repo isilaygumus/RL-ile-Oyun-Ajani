@@ -99,6 +99,66 @@ def test_invalid_action_raises(env, bad):
         env.step(bad)
 
 
+def pipe_sequence(env, seed, n_steps):
+    """Kural ajanıyla oynayıp karşılaşılan boru boşluklarının (üst, alt) mutlak y dizisini döndürür."""
+    from flappy_rl import OBS_INDEX, RuleAgent
+
+    y, ust, alt = OBS_INDEX["kus_y"], OBS_INDEX["boru1_ust_dy"], OBS_INDEX["boru1_alt_dy"]
+    agent = RuleAgent()
+    obs, _ = env.reset(seed=seed)
+    gaps = []
+    for _ in range(n_steps):
+        gap = (round(float(obs[ust] + obs[y]), 3), round(float(obs[alt] + obs[y]), 3))
+        if not gaps or gap != gaps[-1]:
+            gaps.append(gap)
+        obs, _, terminated, truncated, _ = env.step(agent.act(obs))
+        if terminated or truncated:
+            break
+    return gaps
+
+
+def test_same_seed_same_pipe_sequence(env):
+    # Unity'de ilk boru ~238. adımda, sonra ~100 adımda bir gelir.
+    a = pipe_sequence(env, 11, 800)
+    b = pipe_sequence(env, 11, 800)
+    assert len(a) >= 3
+    assert a == b
+
+
+def test_passing_pipe_gives_score_reward(env):
+    from flappy_rl import RuleAgent
+
+    agent = RuleAgent()
+    obs, _ = env.reset(seed=0)
+    for _ in range(1000):
+        obs, reward, terminated, truncated, _ = env.step(agent.act(obs))
+        assert not terminated, "kural ajanı ilk borudan önce çarptı"
+        if reward >= 1.0:
+            return
+    pytest.fail("1000 adımda hiç boru geçilmedi (skor ödülü gelmedi)")
+
+
+def test_reset_mid_episode_restarts_cleanly(env):
+    actions = [FLAP if i % 7 == 0 else NOOP for i in range(100)]
+    first = rollout(env, 5, actions)
+    env.reset(seed=9)
+    for a in actions[:30]:  # bölümü yarıda bırak
+        env.step(a)
+    again = rollout(env, 5, actions)
+    np.testing.assert_array_equal(first, again)
+
+
+def test_episode_seed_sequence_reproducible(env):
+    def seeds():
+        out = [env.reset(seed=3)[1]["seed"]]
+        out += [env.reset()[1]["seed"] for _ in range(4)]
+        return out
+
+    a, b = seeds(), seeds()
+    assert a == b
+    assert len(set(a)) == len(a), "her bölüm farklı tohum almalı (ezberlemeyi önler)"
+
+
 def test_truncation_at_max_steps(env):
     from flappy_rl import RuleAgent
 

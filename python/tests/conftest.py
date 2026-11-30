@@ -8,6 +8,8 @@ def pytest_addoption(parser):
                      help="Ortak testlerin çalışacağı ortam")
     parser.addoption("--unity-exe", default=None,
                      help="flappybird.exe yolu (boş: Unity Editor'a bağlan)")
+    parser.addoption("--unity-exe-realtime", default=None,
+                     help="Mod eşdeğerliği için gerçek zamanlı derleme (boş: --unity-exe grafikli modda)")
 
 
 @pytest.fixture(scope="session")

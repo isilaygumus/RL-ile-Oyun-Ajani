@@ -1,4 +1,7 @@
 # FlappyBird v0.2 (ML-Agents 2.0.2, iletişim protokolü 1.5.0) bağlantısı için.
 # mlagents-envs 0.28.0 eski protobuf ile üretilmiş; yeni protobuf sürümleriyle çalışmaz.
+# mlagents-envs 0.28.0 numpy 1.24'te kaldırılan np.bool'u kullanıyor (bkz. README, Mina).
 mlagents-envs==0.28.0
 protobuf==3.20.3
+numpy==1.23.5
+gymnasium==0.29.1

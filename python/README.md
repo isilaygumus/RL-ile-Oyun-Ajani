@@ -25,9 +25,10 @@ pip install -r requirements-unity.txt
 | `flappy_rl/evaluation.py` | bölüm çalıştırma ve metrik özeti |
 | `scripts/evaluate.py` | baseline değerlendirme, CSV/JSON'u `results/`'a yazar |
 | `scripts/smoke_test.py` | 1000 bölümlük duman testi |
+| `scripts/run_baselines.py` | taban çizgileri × tohumlar, CSV + Markdown özet tablo |
 
-Gözlem sırası: `kus_y, kus_hiz, boru1_dx, boru1_alt_dy, boru1_ust_dy, boru2_dx, boru2_alt_dy, boru2_ust_dy`.
-`dy = boşluk kenarı y - kuş y`. Unity'deki sıra farklıysa yalnızca `obs.py` değişir.
+Gözlem sırası (`FlappyBirdAgent.cs` ile aynı): `kus_y, kus_hiz, boru1_dx, boru1_ust_dy, boru1_alt_dy, boru2_dx, boru2_ust_dy, boru2_alt_dy`.
+`dy = boşluk kenarı y - kuş y`. Unity tarafı değişirse yalnızca `obs.py` değişir.
 
 ## Kullanım
 
@@ -48,15 +49,37 @@ obs, reward, terminated, truncated, info = env.step(RuleAgent().act(obs))
 ## Gerçek oyuna (v0.2) bağlama
 
 ```powershell
-$exe = "..\FlappyBird_v0.2_win\flappybird.exe"
-pytest tests/test_env.py --backend unity --unity-exe $exe
+$exe = "..\FlappyBird_v0.2_win\flappybird.exe"   # derleme depoda yok
+pytest --backend unity --unity-exe $exe
 python scripts/smoke_test.py --backend unity --unity-exe $exe
+python scripts/run_baselines.py --backend unity --unity-exe $exe
 ```
 
-İlk bağlantıda kontrol edilecekler:
-- Unity'deki `CollectObservations` sırası `obs.py` ile aynı mı?
-- `tohum` ortam parametresi her `reset`'te okunuyor mu? (`test_same_seed_same_observations`)
-- Decision Requester periyodu ve `MaxStep` değeri.
+---
+
+## İP1 - Gym sarmalayıcısı, testler ve taban çizgileri (Zeynep Nida Erdem)
+
+### Gym sarmalayıcısı (tamamlandı)
+- `FlappyBirdEnv`, Gymnasium arayüzü: `reset(seed)`, `step(action)`, gözlem `Box(8,)`, eylem `Discrete(2)`.
+- Aynı arayüzün arkasında iki backend var: `mock` (Unity'siz, testler için) ve `unity` (derlenmiş oyun).
+- **Tohum:** `reset(seed=s)` Unity'ye `tohum=s` gönderir. Sonraki `reset()` çağrıları env RNG'sinden **her bölüm için farklı** ama tekrarlanabilir bir tohum üretir. Böylece Mina'nın belirttiği "her bölümde aynı boru dizisi" sorunu Python tarafında oluşmaz (`test_episode_seed_sequence_reproducible`).
+
+### Python testleri
+`pytest` sahte ortamda, `pytest --backend unity --unity-exe <exe>` gerçek oyunda çalışır.
+
+| Gereksinim | Test |
+|---|---|
+| Aynı tohum → aynı boru dizisi | `test_same_seed_same_pipe_sequence`, `test_same_seed_same_observations` |
+| Farklı tohum → farklı dizi | `test_different_seed_different_observations` |
+| Çarpışma | `test_no_flap_crashes_and_ends_episode` (+ sahte: tavan, boru) |
+| Skor | `test_passing_pipe_gives_score_reward` |
+| reset/step tutarlılığı | `test_reset_mid_episode_restarts_cleanly`, `test_step_after_done_raises`, `test_invalid_action_raises`, `test_truncation_at_max_steps`, çıktı şekli/tipi testleri |
+| Mod eşdeğerliği | `tests/test_unity_modes.py`: grafiksiz ×20 hız ile grafikli gerçek zamanlı mod aynı gözlem/ödül dizisini vermeli |
+
+Mod eşdeğerliği için Işılay'ın iki ayrı derlemesi geldiğinde:
+`pytest tests/test_unity_modes.py --backend unity --unity-exe <grafiksiz> --unity-exe-realtime <gercek_zamanli>`
+
+**Not:** Mod eşdeğerliği testi Windows v0.2 derlemesinde 11 çalıştırmanın 1'inde başarısız oldu. Bölüm uzunluğu ve ödüller aynıydı ama gözlemlerin %26'sı farklıydı. Tekrar üretilemedi; tekrar olursa test, ayrışmanın başladığı adımı ve gözlemi yazdırır.
 
 ---
 
