@@ -161,3 +161,13 @@ python scripts/train_qlearning.py --backend unity --unity-exe <derleme> --steps 
 - Aynı tohumla iki farklı bilgisayarda (sahte ortam) birebir aynı sonuçlar alındı.
 - Unity'de kabaca saniyede 900-1.000 adım. 1 milyon adımlık koşu yaklaşık 17-19 dakika sürüyor (adım/saniye ölçümü ayrıca yapılacak).
 - Mac'te grafiksiz Unity, eğitim bittikten sonra kapanırken çöküyor (`segv`, `DoQuit` / `Shader::MainThreadCleanup`). Sonuçlar daha önce kaydedildiği için veri kaybı yok.
+
+#### Unity v0.2, 1M adım (tohum 0, ayarsız, 1 Aralık)
+| Adım | 100k | 200k | 300k | 400k | 500k | 600k | 700k | 800k | 900k | 1M |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Ortalama boru (20 bölüm) | 1.1 | 1.5 | 8.0 | 1.4 | 1.8 | 1.1 | 13.7 | **76.6** | 12.0 | 1.2 |
+| Başarı (>=50 boru) | %0 | %0 | %0 | %0 | %0 | %0 | %5 | **%75** | %0 | %0 |
+
+- Ajan 800k adımda oyunu öğreniyor (%75 başarı), sonra unutuyor. Sebep büyük ihtimalle sabit öğrenme oranı (alfa = 0.1).
+- Ekipçe karar verilecek: raporda son model mi, en iyi değerlendirme anındaki model mi kullanılacak (üç yöntem için aynı kural). Taramaya alfa = 0.05 ya da azalan alfa eklenebilir.
+- Süre: 1.451 sn (yaklaşık 24 dk). Ajan iyi oynadığında değerlendirme bölümleri uzadığı için süre artıyor.
