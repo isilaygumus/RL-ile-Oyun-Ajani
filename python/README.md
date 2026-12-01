@@ -117,3 +117,47 @@ python scripts/ortam.py
 
 ### Ekiple görüşülecek
 - `tohum` her bölümde Python'dan aynı gelirse her bölümde aynı boru dizisi oluşur ve ajan bu diziyi ezberleyebilir. Öneri: Unity'de `tohum + CompletedEpisodes` kullanmak.
+
+---
+
+## İP2 - Tablo tabanlı Q-öğrenme ajanı (Mina Deri)
+
+### Dosyalar
+| Dosya | İçerik |
+|---|---|
+| `flappy_rl/qlearning.py` | `QLearningAgent`: NumPy ile tablo tabanlı Q-öğrenme. Taban çizgisi ajanları gibi `act(obs)` arayüzü var, `run_episodes` ile değerlendirilebilir |
+| `scripts/train_qlearning.py` | Eğitim betiği: adım bütçesi, ara değerlendirmeler, öğrenme eğrisi CSV'si, Q-tablosu (`.npz`) |
+| `tests/test_qlearning.py` | Kutulama, güncelleme formülü, terminal durum, epsilon azalması, kaydet/yükle, tekrarlanabilirlik |
+
+### Yöntem (öneri, İP2)
+- **Durum:** 8 gözlemden 3'ü (`kus_hiz`, `boru1_dx`, `boru1_alt_dy`), her biri eşit aralıklı kutulara bölünür (varsayılan 12, yani 12 x 12 x 12 = 1.728 durum). Aralık dışı değer en yakın uç kutuya atanır.
+- **Kutu aralıkları:** Unity gözlemleri [-1, 1]'e ölçekli olduğundan `BINS_UNITY`, sahte ortam ham dünya birimleri kullandığından `BINS_MOCK` kullanılır.
+- **Güncelleme:** Q(s,a) <- Q(s,a) + alfa [r + gamma max Q(s',a') - Q(s,a)]. Çarpışmada (terminated) hedef yalnızca r'dir. Adım sınırında (truncated) bir sonraki duruma göre tahmin yapılır.
+- **Keşif:** Doğrusal azalan epsilon-açgözlü, 0.1'den 0.01'e (bütçenin ilk yarısında). Epsilon 1.0'dan başlayınca kuş yarı yarıya rastgele zıplayıp tavana çarpıyor ve borulara neredeyse hiç ulaşamıyor.
+- **Değerlendirme:** Her `--eval-every` adımda epsilon = 0 ile, eğitim tohumlarından ayrı tohumlarda (1.000.000 + tohum). Başarı oranı = 50 ve üzeri boru geçilen bölümlerin oranı.
+- Bölüm tohumları ajanın kendi RNG'sinden üretilir. Böylece ara değerlendirmeler eğitimin tohum dizisini bozmaz.
+
+### Varsayılan hiperparametreler (taramaya aday)
+| Parametre | Varsayılan | Komut satırı |
+|---|---|---|
+| Öğrenme oranı (alfa) | 0.1 | `--alpha` |
+| İskonto faktörü (gamma) | 0.99 | `--gamma` |
+| Kutu sayısı | 12 | `--n-bins` |
+| Epsilon başlangıç / bitiş | 0.1 / 0.01 | `--eps-start`, `--eps-end` |
+| Epsilon azalma süresi | bütçenin %50'si | `--eps-decay` |
+
+### Çalıştırma
+```bash
+python scripts/train_qlearning.py --backend mock --steps 1000000 --eval-every 250000
+python scripts/train_qlearning.py --backend unity --unity-exe <derleme> --steps 1000000 --seed 0 2> unity_log.txt
+```
+
+### İlk sonuçlar (ayarsız, tohum 0)
+| Ortam | Bütçe | Süre | Değerlendirme skoru (boru) |
+|---|---|---|---|
+| Sahte (mock) | 1.000.000 adım | 25 sn | 0 -> 2.4 -> 7.5 -> 8.2, son 5.6 +- 3.8 (20 bölüm) |
+| Unity v0.2 (Mac, grafiksiz, x20) | 50.000 adım | 57 sn | 0 -> 0.6, son 0.8 +- 0.5 (5 bölüm) |
+
+- Aynı tohumla iki farklı bilgisayarda (sahte ortam) birebir aynı sonuçlar alındı.
+- Unity'de kabaca saniyede 900-1.000 adım. 1 milyon adımlık koşu yaklaşık 17-19 dakika sürüyor (adım/saniye ölçümü ayrıca yapılacak).
+- Mac'te grafiksiz Unity, eğitim bittikten sonra kapanırken çöküyor (`segv`, `DoQuit` / `Shader::MainThreadCleanup`). Sonuçlar daha önce kaydedildiği için veri kaybı yok.
