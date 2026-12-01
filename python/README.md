@@ -171,3 +171,26 @@ python scripts/train_qlearning.py --backend unity --unity-exe <derleme> --steps 
 - Ajan 800k adımda oyunu öğreniyor (%75 başarı), sonra unutuyor. Sebep büyük ihtimalle sabit öğrenme oranı (alfa = 0.1).
 - Ekipçe karar verilecek: raporda son model mi, en iyi değerlendirme anındaki model mi kullanılacak (üç yöntem için aynı kural). Taramaya alfa = 0.05 ya da azalan alfa eklenebilir.
 - Süre: 1.451 sn (yaklaşık 24 dk). Ajan iyi oynadığında değerlendirme bölümleri uzadığı için süre artıyor.
+
+---
+
+## İP1 - Adım/saniye ölçümü ve toplam süre tahmini (Mina Deri)
+
+`scripts/measure_speed.py`: Ortamı rastgele ajanla (sık reset) ve kural tabanlı ajanla (nadir reset) 3 x 20.000 adım çalıştırıp hızı ölçer. Tahmin için yavaş olan kullanılır.
+
+```bash
+python scripts/measure_speed.py --backend unity --unity-exe <derleme> 2> unity_log.txt
+```
+
+| Ölçüm (Mac arm64, Unity v0.2, grafiksiz, x20) | Değer |
+|---|---|
+| Rastgele ajan | 972 +- 4 adım/sn |
+| Kural tabanlı ajan | 927 +- 20 adım/sn |
+| Oyunun açılması | 5.2 sn |
+| 1 koşu (1M adım) | yaklaşık 18 dk |
+| 85 koşu (30 ana + 25 ablasyon + 30 ayarlama), tek bilgisayar | yaklaşık 26 sa (değerlendirme dahil en kötü durum 51 sa) |
+| Aynı iş, 3 bilgisayarda paralel | kişi başı yaklaşık 9 sa |
+
+- Plan öngörülen sürede yapılabilir. Öneride tanımlanan önlemlere (tohum sayısını 5'te tutma, bütçe azaltma) gerek görünmüyor.
+- Ölçüm yalnız ortam hızıdır. DQN ve PPO'da sinir ağı hesabı eklendiği için bu yöntemler biraz daha yavaş olabilir.
+- Q-öğrenmenin gerçek 1M adımlık eğitimi 24 dk sürdü (ara değerlendirmeler dahil), tahminle uyumlu.
