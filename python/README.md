@@ -194,3 +194,8 @@ python scripts/measure_speed.py --backend unity --unity-exe <derleme> 2> unity_l
 - Plan öngörülen sürede yapılabilir. Öneride tanımlanan önlemlere (tohum sayısını 5'te tutma, bütçe azaltma) gerek görünmüyor.
 - Ölçüm yalnız ortam hızıdır. DQN ve PPO'da sinir ağı hesabı eklendiği için bu yöntemler biraz daha yavaş olabilir.
 - Q-öğrenmenin gerçek 1M adımlık eğitimi 24 dk sürdü (ara değerlendirmeler dahil), tahminle uyumlu.
+
+#### Öğrenme eğrisi (Unity v0.2, tohum 0, ayarsız)
+![Q-öğrenme öğrenme eğrisi](docs/qlearning_unity_seed0.png)
+
+Grafik: `python scripts/plot_curve.py results/<eğitim>_curve.csv --out docs/<ad>.png`
