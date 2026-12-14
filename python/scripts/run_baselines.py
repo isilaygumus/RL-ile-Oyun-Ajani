@@ -24,8 +24,10 @@ from flappy_rl import FlappyBirdEnv, RandomAgent, RuleAgent
 from flappy_rl.evaluation import run_episodes
 
 
-def make_agent(name: str, seed: int):
-    return RandomAgent(seed=seed) if name == "random" else RuleAgent()
+def make_agent(name: str, seed: int, backend: str = "mock"):
+    if name == "random":
+        return RandomAgent(seed=seed)
+    return RuleAgent(olcek=0.2 if backend == "unity" else 1.0)  # Unity gözlemleri 5'e bölünmüş
 
 
 def mean_std(values) -> str:
@@ -54,7 +56,7 @@ def main() -> None:
         for agent_name, n in episodes.items():
             for seed in args.seeds:
                 t = time.perf_counter()
-                for r in run_episodes(env, make_agent(agent_name, seed), n, seed=seed):
+                for r in run_episodes(env, make_agent(agent_name, seed, args.backend), n, seed=seed):
                     rows.append({"agent": agent_name, "backend": args.backend, "bolum": args.bolum,
                                  "run_seed": seed, **r})
                 print(f"{agent_name:6s} tohum={seed}: {n} bölüm, {time.perf_counter() - t:.0f} sn")
