@@ -11,6 +11,9 @@ dependencies = ["gymnasium>=0.29", "numpy>=1.23"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+# grafik ve karşılaştırma betikleri (plot_curve.py, compare.py).
+# Unity ile birlikte kurarken numpy'yi sabitleyin: pip install -e ".[analiz]" numpy==1.23.5
+analiz = ["matplotlib>=3.7", "pandas>=1.5"]
 
 [tool.setuptools.packages.find]
 include = ["flappy_rl*"]

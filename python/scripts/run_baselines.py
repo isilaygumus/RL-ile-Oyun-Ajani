@@ -5,6 +5,10 @@ tohum bazında ve genel özeti Markdown tabloya yazar.
 
     python scripts/run_baselines.py --backend unity --unity-exe <exe>
     python scripts/run_baselines.py --seeds 0 1 2 --episodes random=100 rule=30
+    python scripts/run_baselines.py --bolum 2 --seeds 2000000 2000001 2000002   # test tohumlarında
+
+Eğitilmiş yöntemlerle karşılaştırmak için (scripts/compare.py) taban çizgilerini
+test tohumlarında (2 000 000 + koşu tohumu) çalıştırın.
 """
 
 import argparse
@@ -35,6 +39,7 @@ def main() -> None:
     p.add_argument("--episodes", nargs="+", default=["random=100", "rule=30"],
                    help="ajan=bölüm_sayısı çiftleri")
     p.add_argument("--max-steps", type=int, default=5_000)
+    p.add_argument("--bolum", type=int, default=1, help="oyun bölümü (level)")
     p.add_argument("--backend", choices=["mock", "unity"], default="mock")
     p.add_argument("--unity-exe", default=None)
     p.add_argument("--out", default="results")
@@ -42,7 +47,7 @@ def main() -> None:
     episodes = {k: int(v) for k, v in (e.split("=") for e in args.episodes)}
 
     kwargs = {"exe_path": args.unity_exe} if args.backend == "unity" else {}
-    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, **kwargs)
+    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kwargs)
     rows = []
     t0 = time.perf_counter()
     try:
@@ -50,7 +55,8 @@ def main() -> None:
             for seed in args.seeds:
                 t = time.perf_counter()
                 for r in run_episodes(env, make_agent(agent_name, seed), n, seed=seed):
-                    rows.append({"agent": agent_name, "run_seed": seed, **r})
+                    rows.append({"agent": agent_name, "backend": args.backend, "bolum": args.bolum,
+                                 "run_seed": seed, **r})
                 print(f"{agent_name:6s} tohum={seed}: {n} bölüm, {time.perf_counter() - t:.0f} sn")
     finally:
         env.close()
@@ -62,7 +68,7 @@ def main() -> None:
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
-    stem = f"baselines_{args.backend}_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = f"baselines_{args.backend}_bolum{args.bolum}_{datetime.now():%Y%m%d_%H%M%S}"
     with open(out / f"{stem}.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()

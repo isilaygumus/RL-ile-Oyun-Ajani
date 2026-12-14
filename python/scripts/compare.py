@@ -1,0 +1,178 @@
+"""Tüm yöntemlerin sonuç dosyalarını okuyup tek karşılaştırma tablosu ve grafikler üretir.
+
+Okunanlar (bkz. flappy_rl/results.py):
+  *_summary.json (+ *_curve.csv) : eğitilmiş yöntemler (Q-öğrenme, DQN, PPO, ...)
+  baselines_*.csv                : scripts/run_baselines.py çıktısı (rastgele, kural tabanlı)
+
+    python scripts/compare.py results/
+    python scripts/compare.py results/ --backend unity --which final --out results/karsilastirma
+
+Çıktılar ({out}_tablo.md, {out}_tablo.csv, {out}_egriler.png, {out}_test.png).
+Değerler: koşular (tohumlar) arası ortalama ± standart sapma; her koşunun değeri
+kendi test bölümlerindeki ortalama skordur.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from flappy_rl.results import Run, load_runs
+
+BASELINES = ("random", "rule")
+METHOD_ORDER = ("random", "rule", "qlearning", "dqn", "double_dqn", "dueling_dqn", "ppo")
+LABELS = {"random": "Rastgele", "rule": "Kural tabanlı", "qlearning": "Q-öğrenme", "dqn": "DQN",
+          "double_dqn": "Double DQN", "dueling_dqn": "Dueling DQN", "ppo": "PPO"}
+
+
+def order_key(method: str):
+    return (METHOD_ORDER.index(method) if method in METHOD_ORDER else len(METHOD_ORDER), method)
+
+
+def mean_std(values) -> tuple[float, float]:
+    v = np.asarray(values, dtype=float)
+    return float(v.mean()), float(v.std(ddof=1)) if len(v) > 1 else 0.0
+
+
+def aggregate(runs: list[Run]) -> list[dict]:
+    groups: dict[tuple, list[Run]] = defaultdict(list)
+    for r in runs:
+        groups[(r.backend, r.bolum, r.method)].append(r)
+    table = []
+    for (backend, bolum, method), g in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1], order_key(kv[0][2]))):
+        g = sorted(g, key=lambda r: r.seed)
+        score_m, score_s = mean_std([r.test["score_mean"] for r in g])
+        succ_m, succ_s = mean_std([r.test["success_rate"] for r in g])
+        table.append({
+            "backend": backend, "bolum": bolum, "method": method,
+            "kosu": len(g), "tohumlar": " ".join(str(r.seed) for r in g),
+            "test_bolum": sum(int(r.test.get("episodes", 0)) for r in g),
+            "skor_ort": score_m, "skor_std": score_s,
+            "skor_medyan": float(np.median([r.test.get("score_median", r.test["score_mean"]) for r in g])),
+            "basari_ort": succ_m, "basari_std": succ_s,
+        })
+    return table
+
+
+def write_table(table: list[dict], out: str, which: str) -> str:
+    with open(f"{out}_tablo.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(table[0].keys()))
+        w.writeheader()
+        w.writerows(table)
+
+    lines = [f"Test sonuçları ({'en iyi model' if which == 'best' else 'son model'}; "
+             "koşular arası ortalama ± std)", ""]
+    for (backend, bolum) in sorted({(t["backend"], t["bolum"]) for t in table}):
+        lines += [f"**{backend}, {bolum}. bölüm**", "",
+                  "| Yöntem | Koşu (tohum) | Test bölümü | Skor (boru) | Medyan | Başarı (≥50 boru) |",
+                  "|---|---|---|---|---|---|"]
+        for t in (t for t in table if (t["backend"], t["bolum"]) == (backend, bolum)):
+            lines.append(
+                f"| {LABELS.get(t['method'], t['method'])} | {t['kosu']} ({t['tohumlar']}) | {t['test_bolum']} "
+                f"| {t['skor_ort']:.2f} ± {t['skor_std']:.2f} | {t['skor_medyan']:.0f} "
+                f"| %{100 * t['basari_ort']:.0f} ± {100 * t['basari_std']:.0f} |")
+        lines.append("")
+    md = "\n".join(lines)
+    Path(f"{out}_tablo.md").write_text(md, encoding="utf-8")
+    return md
+
+
+def mean_curve(runs: list[Run]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Tohumların eğrilerini ortak adım ızgarasına taşıyıp ortalama ve std döndürür."""
+    curves = [(np.array([c["step"] for c in r.curve]), np.array([c["eval_score_mean"] for c in r.curve]))
+              for r in runs if r.curve]
+    end = min(x[-1] for x, _ in curves)  # en kısa koşunun sonuna kadar (hepsinin verisi olan aralık)
+    grid = np.unique(np.concatenate([x[x <= end] for x, _ in curves]))
+    ys = np.stack([np.interp(grid, x, y) for x, y in curves])
+    return grid, ys.mean(axis=0), ys.std(axis=0, ddof=1) if len(ys) > 1 else np.zeros_like(grid, dtype=float)
+
+
+def plot(runs: list[Run], table: list[dict], out: str) -> list[str]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    panels = sorted({(r.backend, r.bolum) for r in runs})
+    colors = dict(zip(METHOD_ORDER, plt.rcParams["axes.prop_cycle"].by_key()["color"]))
+    saved = []
+
+    # 1) öğrenme eğrileri
+    fig, axes = plt.subplots(1, len(panels), figsize=(6.5 * len(panels), 4.2), squeeze=False)
+    for ax, (backend, bolum) in zip(axes[0], panels):
+        here = [r for r in runs if (r.backend, r.bolum) == (backend, bolum)]
+        for method in sorted({r.method for r in here}, key=order_key):
+            mr = [r for r in here if r.method == method]
+            color = colors.get(method)
+            if method in BASELINES or not any(r.curve for r in mr):
+                m, _ = mean_std([r.test["score_mean"] for r in mr])
+                ax.axhline(m, ls="--", lw=1.2, color=color, label=f"{LABELS.get(method, method)} (taban)")
+                continue
+            x, y, s = mean_curve(mr)
+            n = sum(1 for r in mr if r.curve)
+            ax.plot(x / 1000, y, color=color, label=f"{LABELS.get(method, method)} ({n} tohum)")
+            ax.fill_between(x / 1000, np.clip(y - s, 0, None), y + s, color=color, alpha=0.15)
+        ax.set_title(f"{backend}, {bolum}. bölüm")
+        ax.set_xlabel("Eğitim adımı (bin)")
+        ax.set_ylabel("Doğrulamada geçilen boru")
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(f"{out}_egriler.png", dpi=150)
+    plt.close(fig)
+    saved.append(f"{out}_egriler.png")
+
+    # 2) test skorları (çubuk = tohumlar arası ortalama, nokta = tek tohum)
+    fig, axes = plt.subplots(1, len(panels), figsize=(6.5 * len(panels), 4.2), squeeze=False)
+    for ax, (backend, bolum) in zip(axes[0], panels):
+        rows = [t for t in table if (t["backend"], t["bolum"]) == (backend, bolum)]
+        xs = np.arange(len(rows))
+        ax.bar(xs, [t["skor_ort"] for t in rows], yerr=[t["skor_std"] for t in rows], capsize=4,
+               color=[colors.get(t["method"], "gray") for t in rows], alpha=0.8)
+        for i, t in enumerate(rows):
+            pts = [r.test["score_mean"] for r in runs
+                   if (r.backend, r.bolum, r.method) == (backend, bolum, t["method"])]
+            ax.scatter(np.full(len(pts), i), pts, color="black", s=12, zorder=3)
+        ax.set_xticks(xs, [LABELS.get(t["method"], t["method"]) for t in rows], rotation=20)
+        ax.set_title(f"{backend}, {bolum}. bölüm")
+        ax.set_ylabel("Test skoru (boru)")
+        ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(f"{out}_test.png", dpi=150)
+    plt.close(fig)
+    saved.append(f"{out}_test.png")
+    return saved
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("paths", nargs="+", help="sonuç klasörleri veya dosyaları")
+    p.add_argument("--which", choices=["best", "final"], default="best", help="en iyi mi son model mi")
+    p.add_argument("--backend", choices=["mock", "unity"], default=None, help="yalnızca bu ortam")
+    p.add_argument("--out", default="results/karsilastirma")
+    p.add_argument("--no-plot", action="store_true")
+    args = p.parse_args()
+
+    runs = load_runs(args.paths, args.which)
+    if args.backend:
+        runs = [r for r in runs if r.backend == args.backend]
+    if not runs:
+        print("Sonuç dosyası bulunamadı (*_summary.json veya baselines_*.csv).")
+        return 1
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+
+    table = aggregate(runs)
+    print(write_table(table, args.out, args.which))
+    saved = [f"{args.out}_tablo.md", f"{args.out}_tablo.csv"]
+    if not args.no_plot:
+        saved += plot(runs, table, args.out)
+    print("Kaydedildi:", *saved, sep="\n  ")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

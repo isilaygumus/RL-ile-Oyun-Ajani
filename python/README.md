@@ -17,18 +17,41 @@ pip install -r requirements-unity.txt
 
 | Dosya | İçerik |
 |---|---|
-| `flappy_rl/obs.py` | 8 gözlemin adı ve sırası, eylemler (0 = bekle, 1 = zıpla) |
-| `flappy_rl/env.py` | `FlappyBirdEnv`: Gymnasium arayüzü (`reset(seed)`, `step(action)`) |
-| `flappy_rl/backends/mock.py` | Unity'siz sahte oyun |
-| `flappy_rl/backends/unity.py` | v0.2 build'ine ML-Agents ile bağlantı |
+| `flappy_rl/obs.py` | gözlem adları ve sırası (v1: 8, v2: 13), eylemler (0 = bekle, 1 = zıpla) |
+| `flappy_rl/env.py` | `FlappyBirdEnv`: Gymnasium arayüzü (`reset(seed)`, `step(action)`), `bolum` seçimi |
+| `flappy_rl/backends/mock.py` | Unity'siz sahte oyun (1. bölüm sabit, 2. bölüm hareketli borular) |
+| `flappy_rl/backends/unity.py` | derlemeye ML-Agents ile bağlantı; gözlem boyutunu derlemeden okur |
 | `flappy_rl/agents.py` | `RandomAgent`, `RuleAgent` |
+| `flappy_rl/shaping.py` | `RewardShaping`: açılıp kapanabilen ödül şekillendirme |
 | `flappy_rl/evaluation.py` | bölüm çalıştırma ve metrik özeti |
+| `flappy_rl/results.py` | ortak sonuç formatı (yazma/okuma), test skoru özeti |
 | `scripts/evaluate.py` | baseline değerlendirme, CSV/JSON'u `results/`'a yazar |
-| `scripts/smoke_test.py` | 1000 bölümlük duman testi |
-| `scripts/run_baselines.py` | taban çizgileri × tohumlar, CSV + Markdown özet tablo |
+| `scripts/smoke_test.py` | bölüm bazlı 1000 bölümlük duman testi (`--bolum 1 2 3`) |
+| `scripts/run_baselines.py` | taban çizgileri × tohumlar (`--bolum`), CSV + Markdown özet tablo |
+| `scripts/compare.py` | tüm yöntemlerin sonuçlarından karşılaştırma tablosu ve grafikler |
 
-Gözlem sırası (`FlappyBirdAgent.cs` ile aynı): `kus_y, kus_hiz, boru1_dx, boru1_ust_dy, boru1_alt_dy, boru2_dx, boru2_ust_dy, boru2_alt_dy`.
+Gözlem sözleşmesi: **`../docs/gozlem_sozlesmesi_v2.md`** (indeksler, ölçekler, bölümler, ödüller, tohumlar).
 `dy = boşluk kenarı y - kuş y`. Unity tarafı değişirse yalnızca `obs.py` değişir.
+
+## Ortak sonuç formatı ve karşılaştırma
+
+Her eğitim koşusu (Q-öğrenme, DQN, PPO, ...) `results/` altına aynı önekle iki dosya yazar;
+`scripts/compare.py` hepsini okuyup tek tabloda birleştirir:
+
+| Dosya | İçerik |
+|---|---|
+| `{yontem}_{backend}_bolum{b}_seed{s}_{zaman}_curve.csv` | doğrulama anları; en az `step, eval_score_mean, eval_score_std, eval_success_rate` |
+| `{yontem}_{backend}_bolum{b}_seed{s}_{zaman}_summary.json` | `method, backend, bolum, seed, args, test_final, test_best` |
+
+`test_final` / `test_best`: `flappy_rl.results.evaluate_agent(...)` çıktısı (skor ortalaması, std, medyan, başarı oranı ≥50 boru, ...).
+Yeni bir eğitim betiği için: `run_stem(...)` ile dosya adını al, `write_run(stem, curve, summary)` ile yaz.
+Mina'nın `train_qlearning.py` çıktıları da olduğu gibi okunur. Test, şekillendirilmemiş ödülle ve test tohumlarında
+(`2 000 000 + koşu tohumu`) yapılır.
+
+```powershell
+python scripts/run_baselines.py --bolum 1 --seeds 2000000 2000001 2000002   # taban çizgileri test tohumlarında
+python scripts/compare.py results/ --backend unity                            # tablo + grafikler
+```
 
 ## Kullanım
 
