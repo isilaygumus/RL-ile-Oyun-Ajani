@@ -83,11 +83,15 @@ class QLearningAgent:
         return self.eps_start + frac * (self.eps_end - self.eps_start)
 
     def act(self, obs: np.ndarray) -> int:
+        qs = self.q[self.state(obs)]
+        best = np.flatnonzero(qs == qs.max())
+        if self.greedy:
+            # Değerlendirmede RNG'ye dokunma: böylece değerlendirme sıklığı
+            # eğitimin rastgele sayı dizisini (ve sonucunu) değiştirmez.
+            return int(best[0])
         if self.rng.random() < self.epsilon:
             return int(self.rng.integers(N_ACTIONS))
-        qs = self.q[self.state(obs)]
-        best = np.flatnonzero(qs == qs.max())   # eşitlikte rastgele seç
-        return int(best[0] if len(best) == 1 else self.rng.choice(best))
+        return int(best[0] if len(best) == 1 else self.rng.choice(best))   # eşitlikte rastgele
 
     # --- öğrenme ------------------------------------------------------------------
     def learn(self, obs, action: int, reward: float, next_obs, terminated: bool) -> float:

@@ -72,3 +72,12 @@ def test_training_is_reproducible_on_mock():
         return a.q
     assert np.array_equal(run(1), run(1))
     assert not np.array_equal(run(1), run(2))
+
+
+def test_greedy_act_does_not_touch_rng():
+    a = QLearningAgent(bins=BINS, seed=5)
+    before = a.rng.bit_generator.state
+    a.greedy = True
+    for v in np.linspace(-1, 1, 20):
+        a.act(obs_with(v, 0.5, -v))
+    assert a.rng.bit_generator.state == before

@@ -1,10 +1,20 @@
 """Tablo tabanlı Q-öğrenme ajanını eğitir.
 
-Eğitim belirli sayıda ortam adımı (bütçe) sürer. Her --eval-every adımda
-ajan, epsilon = 0 ile eğitimden ayrı tohumlarda değerlendirilir. Öğrenme
-eğrisi CSV'ye, Q-tablosu .npz'ye, ayarlar .json'a yazılır.
+Eğitim belirli sayıda ortam adımı (bütçe) sürer. Her --eval-every adımda ajan,
+epsilon = 0 ile DOĞRULAMA tohumlarında değerlendirilir. Doğrulama skoru en yüksek
+olan an, "en iyi model" olarak ayrıca kaydedilir.
 
-    python scripts/train_qlearning.py --backend mock --steps 300000
+Eğitim bitince hem son model hem en iyi model, hiç görmedikleri TEST tohumlarında
+--test-episodes bölüm değerlendirilir. Raporda kullanılacak sayılar bunlardır:
+en iyi model doğrulama tohumlarına göre seçildiği için, aynı tohumlardaki skoru
+şanslı bir seçimi olduğundan iyi gösterebilir (seçim yanlılığı).
+
+Tohum grupları (birbirinden ayrı):
+    eğitim     : --seed ile başlatılan RNG'den
+    doğrulama  : 1.000.000 + seed   (en iyi anı seçmek için)
+    test       : 2.000.000 + seed   (rapor için)
+
+    python scripts/train_qlearning.py --backend mock --steps 1000000
     python scripts/train_qlearning.py --backend unity --unity-exe <exe> --steps 1000000 --seed 0
 """
 
@@ -21,18 +31,20 @@ from flappy_rl import FlappyBirdEnv
 from flappy_rl.evaluation import run_episodes, summarize
 from flappy_rl.qlearning import BINS_MOCK, BINS_UNITY, QLearningAgent
 
-EVAL_SEED_OFFSET = 1_000_000  # değerlendirme tohumları eğitim tohumlarından ayrı
+VAL_SEED_OFFSET = 1_000_000   # doğrulama: en iyi anı seçmek için
+TEST_SEED_OFFSET = 2_000_000  # test: rapordaki sayılar için
 
 
 def evaluate(env, agent, n_episodes: int, seed: int) -> dict:
     agent.greedy = True
-    rows = run_episodes(env, agent, n_episodes, seed=EVAL_SEED_OFFSET + seed)
+    rows = run_episodes(env, agent, n_episodes, seed=seed)
     agent.greedy = False
     for r in rows:  # Unity skor bilgisi vermiyor: +1 ödüller sayılır
         if r["score"] is None:
             r["score"] = round(r["reward"] + (1 if r["terminated"] else 0))
     s = summarize(rows)
     s["success_rate"] = float(np.mean([r["score"] >= 50 for r in rows]))
+    s["score_median"] = float(np.median([r["score"] for r in rows]))
     return s
 
 
@@ -50,7 +62,8 @@ def main() -> None:
     p.add_argument("--eps-end", type=float, default=0.01)
     p.add_argument("--eps-decay", type=float, default=0.5, help="epsilon'un bütçenin ne kadarında azalacağı")
     p.add_argument("--eval-every", type=int, default=50_000)
-    p.add_argument("--eval-episodes", type=int, default=20)
+    p.add_argument("--eval-episodes", type=int, default=20, help="doğrulama bölümü sayısı")
+    p.add_argument("--test-episodes", type=int, default=100, help="eğitim sonu test bölümü sayısı")
     p.add_argument("--out", default="results")
     args = p.parse_args()
 
@@ -65,37 +78,38 @@ def main() -> None:
     # Bölüm tohumlarını kendi RNG'mizden üretiyoruz; ara değerlendirmeler
     # env.reset(seed=...) çağırsa da eğitim tohum dizisi bozulmaz.
     seed_rng = np.random.default_rng(args.seed)
+    val_seed = VAL_SEED_OFFSET + args.seed
+    test_seed = TEST_SEED_OFFSET + args.seed
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
     stem = out / f"qlearning_{args.backend}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     curve, episodes = [], []
     step, episode, next_eval = 0, 0, 0
-    best = {"score": float("-inf"), "steps": None}
+    best = {"score": -1.0, "step": None}
     t0 = time.perf_counter()
 
-    def save_if_best(c: dict) -> None:
-        # Değerlendirme skoru o ana kadarki en iyiyse Q-tablosunu _best olarak kaydet.
-        if c["eval_score_mean"] > best["score"]:
-            best["score"], best["step"] = c["eval_score_mean"], c["step"]
+    def checkpoint() -> None:
+        ev = evaluate(env, agent, args.eval_episodes, val_seed)
+        is_best = ev["score_mean"] > best["score"]
+        if is_best:
+            best.update(score=ev["score_mean"], step=step)
             agent.save(f"{stem}_best")
-            print(f"  -> en iyi model kaydedildi (adım {c['step']:,}, skor {c['eval_score_mean']:.2f})", flush=True)
-
+        curve.append({"step": step, "episodes": episode, "epsilon": round(agent.epsilon, 4),
+                      "eval_score_mean": ev["score_mean"], "eval_score_std": ev.get("score_std", 0.0),
+                      "eval_success_rate": ev["success_rate"], "eval_length_mean": ev["length_mean"],
+                      "states_visited": int((agent.visits > 0).sum()), "is_best": is_best,
+                      "seconds": round(time.perf_counter() - t0, 1)})
+        c = curve[-1]
+        print(f"adım {step:>9,} | bölüm {episode:>6} | eps {c['epsilon']:.3f} | "
+              f"doğrulama skoru {c['eval_score_mean']:6.2f} ± {c['eval_score_std']:5.2f} | "
+              f"başarı %{100 * c['eval_success_rate']:.0f} | {c['seconds']:.0f} sn"
+              f"{'  <- en iyi' if is_best else ''}", flush=True)
 
     try:
         while step < args.steps:
             if step >= next_eval:
-                ev = evaluate(env, agent, args.eval_episodes, args.seed)
-                curve.append({"step": step, "episodes": episode, "epsilon": round(agent.epsilon, 4),
-                              "eval_score_mean": ev["score_mean"], "eval_score_std": ev.get("score_std", 0.0),
-                              "eval_success_rate": ev["success_rate"], "eval_length_mean": ev["length_mean"],
-                              "states_visited": int((agent.visits > 0).sum()),
-                              "seconds": round(time.perf_counter() - t0, 1)})
-                c = curve[-1]
-                print(f"adım {step:>9,} | bölüm {episode:>6} | eps {c['epsilon']:.3f} | "
-                      f"değerlendirme skoru {c['eval_score_mean']:6.2f} ± {c['eval_score_std']:5.2f} | "
-                      f"başarı %{100 * c['eval_success_rate']:.0f} | {c['seconds']:.0f} sn", flush=True)
-                save_if_best(c)
+                checkpoint()
                 next_eval += args.eval_every
 
             obs, info = env.reset(seed=int(seed_rng.integers(0, 2**24)))
@@ -109,13 +123,14 @@ def main() -> None:
                              "terminated": terminated, "truncated": truncated})
             episode += 1
 
-        ev = evaluate(env, agent, args.eval_episodes, args.seed)
-        curve.append({"step": step, "episodes": episode, "epsilon": round(agent.epsilon, 4),
-                      "eval_score_mean": ev["score_mean"], "eval_score_std": ev.get("score_std", 0.0),
-                      "eval_success_rate": ev["success_rate"], "eval_length_mean": ev["length_mean"],
-                      "states_visited": int((agent.visits > 0).sum()),
-                      "seconds": round(time.perf_counter() - t0, 1)})
-        save_if_best(curve[-1])
+        checkpoint()
+        agent.save(f"{stem}_qtable")
+
+        # Test: son model ve en iyi model, aynı test tohumlarında
+        print(f"\nTest ({args.test_episodes} bölüm, test tohumları {test_seed}...) çalışıyor...", flush=True)
+        test_final = evaluate(env, agent, args.test_episodes, test_seed)
+        best_agent = QLearningAgent.load(f"{stem}_best")
+        test_best = evaluate(env, best_agent, args.test_episodes, test_seed)
     finally:
         env.close()
 
@@ -125,17 +140,29 @@ def main() -> None:
                 w = csv.DictWriter(f, fieldnames=rows[0].keys())
                 w.writeheader()
                 w.writerows(rows)
-    agent.save(f"{stem}_qtable")
+
+    summary = {
+        "args": vars(args),
+        "seeds": {"validation_start": val_seed, "test_start": test_seed},
+        "best_step": best["step"],
+        "best_validation_score": best["score"],
+        "test_final": test_final,
+        "test_best": test_best,
+        "train_seconds": round(time.perf_counter() - t0, 1),
+    }
+    Path(f"{stem}_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     Path(f"{stem}_args.json").write_text(json.dumps(vars(args), indent=2), encoding="utf-8")
 
-    c = curve[-1]
-    print(f"\nBitti: {step:,} adım, {episode} bölüm, {c['seconds']:.0f} sn")
-    print(f"Son değerlendirme ({args.eval_episodes} bölüm): skor {c['eval_score_mean']:.2f} ± "
-          f"{c['eval_score_std']:.2f}, başarı (>=50 boru) %{100 * c['eval_success_rate']:.0f}")
-    print(f"Kaydedildi: {stem}_*.csv / _qtable.npz")
+    def line(name, s):
+        return (f"  {name:28s} skor {s['score_mean']:6.2f} ± {s.get('score_std', 0.0):5.2f} "
+                f"(medyan {s['score_median']:.0f}), başarı (>=50 boru) %{100 * s['success_rate']:.0f}")
 
-    if best["step"] is not None:
-        print(f"En iyi model: {stem}_best (adım {best['step']:,}, skor {best['score']:.2f})")
+    print(f"\nBitti: {step:,} adım, {episode} bölüm, {summary['train_seconds']:.0f} sn")
+    print(f"En iyi an: {best['step']:,}. adım (doğrulama skoru {best['score']:.2f})")
+    print(f"TEST SONUÇLARI ({args.test_episodes} bölüm, rapor için bunlar kullanılır):")
+    print(line("son model", test_final))
+    print(line(f"en iyi model ({best['step']:,}. adım)", test_best))
+    print(f"Kaydedildi: {stem}_*.csv / _qtable.npz / _best.npz / _summary.json")
 
 
 if __name__ == "__main__":
