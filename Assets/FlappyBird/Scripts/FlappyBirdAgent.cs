@@ -46,7 +46,7 @@ public class FlappyBirdAgent : Agent
         float yercekimi   = env.GetWithDefault("yercekimi", defaultYercekimi);
         float boruAraligi = env.GetWithDefault("boru_araligi", 3.5f);
         int tohum         = Mathf.RoundToInt(env.GetWithDefault("tohum", 0f));
-        int bolum = Mathf.RoundToInt(env.GetWithDefault("tohum", spawner.Bolum));
+        int bolum = Mathf.RoundToInt(env.GetWithDefault("bolum", spawner.Bolum));
 
         player.Yercekimi = yercekimi;
         spawner.SetParameters(kaymaHizi, boruAraligi);

@@ -233,6 +233,9 @@ MonoBehaviour:
   heightOffset: 0.8
   poolSize: 10
   spawnX: 10.5
+  bolum: 2
+  bolum2Genlik: 0.8
+  bolum2Frekans: 0.4
 --- !u!4 &93622717
 Transform:
   m_ObjectHideFlags: 0
