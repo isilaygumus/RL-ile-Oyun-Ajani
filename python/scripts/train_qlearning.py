@@ -71,7 +71,16 @@ def main() -> None:
     stem = out / f"qlearning_{args.backend}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     curve, episodes = [], []
     step, episode, next_eval = 0, 0, 0
+    best = {"score": float("-inf"), "steps": None}
     t0 = time.perf_counter()
+
+    def save_if_best(c: dict) -> None:
+        # Değerlendirme skoru o ana kadarki en iyiyse Q-tablosunu _best olarak kaydet.
+        if c["eval_score_mean"] > best["score"]:
+            best["score"], best["step"] = c["eval_score_mean"], c["step"]
+            agent.save(f"{stem}_best")
+            print(f"  -> en iyi model kaydedildi (adım {c['step']:,}, skor {c['eval_score_mean']:.2f})", flush=True)
+
 
     try:
         while step < args.steps:
@@ -86,6 +95,7 @@ def main() -> None:
                 print(f"adım {step:>9,} | bölüm {episode:>6} | eps {c['epsilon']:.3f} | "
                       f"değerlendirme skoru {c['eval_score_mean']:6.2f} ± {c['eval_score_std']:5.2f} | "
                       f"başarı %{100 * c['eval_success_rate']:.0f} | {c['seconds']:.0f} sn", flush=True)
+                save_if_best(c)
                 next_eval += args.eval_every
 
             obs, info = env.reset(seed=int(seed_rng.integers(0, 2**24)))
@@ -105,6 +115,7 @@ def main() -> None:
                       "eval_success_rate": ev["success_rate"], "eval_length_mean": ev["length_mean"],
                       "states_visited": int((agent.visits > 0).sum()),
                       "seconds": round(time.perf_counter() - t0, 1)})
+        save_if_best(curve[-1])
     finally:
         env.close()
 
@@ -122,6 +133,9 @@ def main() -> None:
     print(f"Son değerlendirme ({args.eval_episodes} bölüm): skor {c['eval_score_mean']:.2f} ± "
           f"{c['eval_score_std']:.2f}, başarı (>=50 boru) %{100 * c['eval_success_rate']:.0f}")
     print(f"Kaydedildi: {stem}_*.csv / _qtable.npz")
+
+    if best["step"] is not None:
+        print(f"En iyi model: {stem}_best (adım {best['step']:,}, skor {best['score']:.2f})")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 from mlagents_envs.environment import UnityEnvironment
 from mlagents_envs.side_channel.environment_parameters_channel import EnvironmentParametersChannel
 
-OYUN = "Builds/FlappyBird_v0.2_mac.app"
+OYUN = "Builds/FlappyBird_v0.2_win/flappybird.exe"
 
 # Unity'deki varsayilanlar (FlappyBirdAgent.cs / PlayerController.cs)
 VARSAYILAN = {"kayma_hizi": 2.0, "boru_araligi": 3.5, "yercekimi": -24.525}

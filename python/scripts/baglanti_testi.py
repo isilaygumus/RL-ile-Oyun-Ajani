@@ -2,7 +2,7 @@ from mlagents_envs.environment import UnityEnvironment
 
 # file_name="Builds/FlappyBird_v0.2_mac.app" -> Unity Editor'e baglanir (Play'e basmani bekler)
 # Derleme hazir olunca: file_name="Builds/FlappyBird.app"
-env = UnityEnvironment(file_name="Builds/FlappyBird_v0.2_mac.app", seed=42, timeout_wait=120)
+env = UnityEnvironment(file_name="Builds/FlappyBird_v0.2_win/flappybird.exe", seed=42, timeout_wait=120)
 env.reset()
 
 name = list(env.behavior_specs)[0]

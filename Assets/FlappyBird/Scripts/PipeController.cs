@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class PipeController : MonoBehaviour
@@ -14,6 +15,15 @@ public class PipeController : MonoBehaviour
     private float halfUp;          // PipeUp collider'ının yarı yüksekliği (yerel)
     private float halfDown;        // PipeDown collider'ının yarı yüksekliği (yerel)
     private float gapCenterLocal;  // Boşluk merkezinin Pipes'a göre yerel y'si
+
+    private float genlik;
+    private float frekans;
+    private float faz;
+    private float tabanY;
+    private float gecenSure;
+    private float dikeyHiz;
+
+    public float DikeyHiz => dikeyHiz;
 
     public float MoveSpeed
     {
@@ -76,6 +86,33 @@ public class PipeController : MonoBehaviour
         scoreCollider.size = new Vector2(scoreCollider.size.x, boruAraligi / st.localScale.y);
     }
 
+    public void StartMotion(float tabanY, float genlik, float frekans, float faz)
+    {
+        this.tabanY = tabanY;
+        this.genlik = genlik;
+        this.frekans = frekans;
+        this.faz = faz;
+        gecenSure = 0;
+        ApplyVertical();
+    }
+
+    private void ApplyVertical()
+    {
+        if (genlik <= 0f)
+        {
+            dikeyHiz = 0f;
+            return;
+        }
+        float w = 2f * Mathf.PI * frekans;
+        float aci = w * gecenSure + faz;
+
+        Vector3 pos = transform.position;
+        pos.y = tabanY + genlik * Mathf.Sin(aci);
+        transform.position = pos;
+
+        dikeyHiz = genlik * w * Mathf.Cos(aci);
+    }
+
     void OnEnable()
     {
         scoreZone.ResetScoreZone();
@@ -86,6 +123,9 @@ public class PipeController : MonoBehaviour
         if (GameManager.Instance.GameState != GameState.Playing) return;
 
         transform.position += Vector3.left * moveSpeed * Time.fixedDeltaTime;
+
+        gecenSure += Time.fixedDeltaTime;
+        ApplyVertical();
 
         if(transform.position.x < hideXPosition)
         {

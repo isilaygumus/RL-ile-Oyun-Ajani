@@ -13,6 +13,17 @@ public class PipeSpawner : MonoBehaviour
     // Boruların doğduğu dünya x'i; kameradan/pencere boyutundan bağımsız.
     [SerializeField] private float spawnX = 10.5f;
 
+    [Header("Bölüm")]
+    [SerializeField] private int bolum = 1;
+
+    [Header("2.bölüm: hareketli borular")]
+    [SerializeField] private float bolum2Genlik = 0.8f;
+    [SerializeField] private float bolum2Frekans = 0.4f;
+
+    private float boruGenlik;
+    private float boruFrekans;
+    public int Bolum => bolum;
+
     private float distance;   // son borudan beri kayılan mesafe
     private float kaymaHizi;  // boruların şu anki hızı
     private Queue<PipeController> pipePool = new Queue<PipeController>();
@@ -23,6 +34,7 @@ public class PipeSpawner : MonoBehaviour
     {
         SetSpawnPosition();
         CreatePool();
+        SetBolum(bolum);
     }
 
     private void FixedUpdate()
@@ -73,8 +85,15 @@ public class PipeSpawner : MonoBehaviour
         }
         PipeController pipe = pipePool.Dequeue();
 
-        float randomY = (float)(rng.NextDouble() * 2.0 * heightOffset - heightOffset);
+        float aralik = Mathf.Max(0f, heightOffset - boruGenlik);
+        float randomY = (float)(rng.NextDouble() * 2.0 * aralik - aralik);
         pipe.transform.position = transform.position + new Vector3(0, randomY, 0);
+
+        float faz = 0f;
+        if (boruGenlik > 0f) faz = (float)(rng.NextDouble() * 2.0 * Mathf.PI);
+
+        pipe.StartMotion(transform.position.y + randomY, boruGenlik, boruFrekans, faz);
+
         pipe.gameObject.SetActive(true);    
     }
 
@@ -102,6 +121,29 @@ public class PipeSpawner : MonoBehaviour
         }
         result.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
         return result;
+    }
+
+    public void SetBolum(int yeniBolum)
+    {
+        switch (yeniBolum)
+        {
+            case 1:
+                boruGenlik = 0f;
+                boruFrekans = 0f;
+                break;
+            case 2: 
+                boruGenlik = bolum2Genlik;
+                boruFrekans = bolum2Frekans;
+                break;
+            default:
+                Debug.LogWarning($"Bilinmeyen bölüm {yeniBolum}, 1.bölüm kullanılıyor.");
+
+                yeniBolum = 1;
+                boruGenlik = 0f;
+                boruFrekans = 0f;
+                break;
+        }
+        bolum = yeniBolum;
     }
 
     public void SetParameters(float kaymaHizi, float boruAraligi)
