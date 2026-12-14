@@ -8,13 +8,19 @@ v0.2 ile ölçülen davranış:
   * "tohum" parametresi env.reset()'te okunuyor (aynı tohum = aynı borular)
   * ödül: boru geçişi +1, çarpışma (zemin/tavan/boru) -1, diğer adımlar 0
   * ilk boru ~238. adımda görünür
+
+v0.3'ten itibaren:
+  * "bolum" parametresi her reset'te gönderilir. Sahnenin kayıtlı varsayılanı 2
+    olduğu için göndermemek, farkında olmadan hareketli borularda çalışmak demektir.
+    v0.2 bu parametreyi tanımaz ve yok sayar.
+  * gözlem boyutu derlemeden okunur: 8 (v1), 10 (v2a), 13 (v2); bkz. obs.py
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from ..obs import N_ACTIONS, OBS_DIM
+from ..obs import N_ACTIONS, SUPPORTED_OBS_DIMS
 
 _SEED_RANGE = 2**24  # float32 ile tam temsil edilebilen tamsayı aralığı
 
@@ -24,6 +30,7 @@ class UnityBackend:
         self,
         exe_path: str | None = None,
         *,
+        bolum: int = 1,
         no_graphics: bool = True,
         time_scale: float = 20.0,
         worker_id: int = 0,
@@ -51,17 +58,21 @@ class UnityBackend:
         # kayma_hizi, yercekimi, boru_araligi gibi parametreler
         for key, value in (env_params or {}).items():
             self._params.set_float_parameter(key, float(value))
+        self.bolum = int(bolum)
+        self._params.set_float_parameter("bolum", float(self.bolum))
 
         self._env.reset()
         self._behavior = next(iter(self._env.behavior_specs))
         spec = self._env.behavior_specs[self._behavior]
         obs_shapes = [o.shape for o in spec.observation_specs]
-        if obs_shapes[0] != (OBS_DIM,):
-            raise ValueError(f"Unity gözlem şekli {obs_shapes}, beklenen ({OBS_DIM},)")
+        if len(obs_shapes[0]) != 1 or obs_shapes[0][0] not in SUPPORTED_OBS_DIMS:
+            raise ValueError(f"Unity gözlem şekli {obs_shapes}, desteklenen boyutlar {SUPPORTED_OBS_DIMS}")
+        self.obs_dim = int(obs_shapes[0][0])
         if tuple(spec.action_spec.discrete_branches) != (N_ACTIONS,):
             raise ValueError(f"Unity eylem dalları {spec.action_spec.discrete_branches}, beklenen ({N_ACTIONS},)")
 
     def reset(self, seed: int) -> tuple[np.ndarray, dict]:
+        self._params.set_float_parameter("bolum", float(self.bolum))
         self._params.set_float_parameter("tohum", float(seed % _SEED_RANGE))
         self._env.reset()
         decision, terminal = self._env.get_steps(self._behavior)

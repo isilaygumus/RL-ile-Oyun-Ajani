@@ -7,7 +7,8 @@
 import numpy as np
 import pytest
 
-from flappy_rl import FLAP, NOOP, OBS_DIM
+from flappy_rl import FLAP, NOOP
+from flappy_rl.obs import SUPPORTED_OBS_DIMS
 
 
 def rollout(env, seed, actions):
@@ -22,13 +23,14 @@ def rollout(env, seed, actions):
 
 
 def test_spaces(env):
-    assert env.observation_space.shape == (OBS_DIM,)
+    assert env.obs_dim in SUPPORTED_OBS_DIMS
+    assert env.observation_space.shape == (env.obs_dim,)
     assert env.action_space.n == 2
 
 
 def test_reset_output_shape(env):
     obs, info = env.reset(seed=0)
-    assert obs.shape == (OBS_DIM,)
+    assert obs.shape == (env.obs_dim,)
     assert obs.dtype == np.float32
     assert np.all(np.isfinite(obs))
     assert isinstance(info, dict)
@@ -37,7 +39,7 @@ def test_reset_output_shape(env):
 def test_step_output_types(env):
     env.reset(seed=0)
     obs, reward, terminated, truncated, info = env.step(NOOP)
-    assert obs.shape == (OBS_DIM,) and obs.dtype == np.float32
+    assert obs.shape == (env.obs_dim,) and obs.dtype == np.float32
     assert np.all(np.isfinite(obs))
     assert isinstance(reward, float)
     assert isinstance(terminated, bool) and isinstance(truncated, bool)

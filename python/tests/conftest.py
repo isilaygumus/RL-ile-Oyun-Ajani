@@ -10,6 +10,13 @@ def pytest_addoption(parser):
                      help="flappybird.exe yolu (boş: Unity Editor'a bağlan)")
     parser.addoption("--unity-exe-realtime", default=None,
                      help="Mod eşdeğerliği için gerçek zamanlı derleme (boş: --unity-exe grafikli modda)")
+    parser.addoption("--bolum", type=int, default=1,
+                     help="Ortak testlerin oynanacağı oyun bölümü (1, 2, 3)")
+
+
+@pytest.fixture(scope="session")
+def bolum(request):
+    return request.config.getoption("--bolum")
 
 
 @pytest.fixture(scope="session")
@@ -18,9 +25,9 @@ def backend_name(request):
 
 
 @pytest.fixture(scope="session")
-def _session_env(request, backend_name):
+def _session_env(request, backend_name, bolum):
     # Unity'yi her test için yeniden başlatmak yavaş: tek ortam paylaşılır.
-    kwargs = {}
+    kwargs = {"bolum": bolum}
     if backend_name == "unity":
         kwargs["exe_path"] = request.config.getoption("--unity-exe")
     env = FlappyBirdEnv(backend_name, **kwargs)

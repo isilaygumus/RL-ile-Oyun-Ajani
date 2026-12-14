@@ -4,9 +4,12 @@ Ajanlar ve eğitim kodu yalnızca FlappyBirdEnv'i görür. Oyunun kendisi bir
 "backend" arkasındadır: MockBackend (Unity'siz) veya UnityBackend (v0.2).
 Her backend şu arayüzü sağlar:
 
+    obs_dim: int   (8, 10 veya 13; bkz. obs.py)
     reset(seed: int) -> (obs, info)
     step(action: int) -> (obs, reward, terminated, truncated, info)
     close() -> None
+
+Bölüm seçimi: FlappyBirdEnv("unity", bolum=2, ...) veya FlappyBirdEnv("mock", bolum=2).
 """
 
 from __future__ import annotations
@@ -17,10 +20,12 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-from .obs import N_ACTIONS, OBS_DIM
+from .obs import N_ACTIONS, OBS_NAMES
 
 
 class Backend(Protocol):
+    obs_dim: int
+
     def reset(self, seed: int) -> tuple[np.ndarray, dict]: ...
     def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict]: ...
     def close(self) -> None: ...
@@ -37,7 +42,7 @@ def make_backend(name: str, **kwargs: Any) -> Backend:
 
 
 class FlappyBirdEnv(gym.Env):
-    """8 boyutlu gözlem, 2 eylem (0 = bekle, 1 = zıpla)."""
+    """8/10/13 boyutlu gözlem (derlemeye göre), 2 eylem (0 = bekle, 1 = zıpla)."""
 
     metadata = {"render_modes": []}
 
@@ -49,7 +54,9 @@ class FlappyBirdEnv(gym.Env):
     ) -> None:
         super().__init__()
         self.backend = make_backend(backend, **backend_kwargs) if isinstance(backend, str) else backend
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(OBS_DIM,), dtype=np.float32)
+        self.obs_dim = int(self.backend.obs_dim)
+        self.obs_names = OBS_NAMES[: self.obs_dim]
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(self.obs_dim,), dtype=np.float32)
         self.action_space = spaces.Discrete(N_ACTIONS)
         self.max_episode_steps = max_episode_steps
         self._steps = 0
@@ -81,9 +88,8 @@ class FlappyBirdEnv(gym.Env):
     def close(self) -> None:
         self.backend.close()
 
-    @staticmethod
-    def _as_obs(obs) -> np.ndarray:
+    def _as_obs(self, obs) -> np.ndarray:
         arr = np.asarray(obs, dtype=np.float32)
-        if arr.shape != (OBS_DIM,):
-            raise ValueError(f"Gözlem şekli {arr.shape}, beklenen ({OBS_DIM},)")
+        if arr.shape != (self.obs_dim,):
+            raise ValueError(f"Gözlem şekli {arr.shape}, beklenen ({self.obs_dim},)")
         return arr

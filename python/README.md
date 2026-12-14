@@ -81,6 +81,27 @@ Mod eşdeğerliği için Işılay'ın iki ayrı derlemesi geldiğinde:
 
 **Not:** Mod eşdeğerliği testi Windows v0.2 derlemesinde 11 çalıştırmanın 1'inde başarısız oldu. Bölüm uzunluğu ve ödüller aynıydı ama gözlemlerin %26'sı farklıydı. Tekrar üretilemedi; tekrar olursa test, ayrışmanın başladığı adımı ve gözlemi yazdırır.
 
+### Duman testi (v0.2, Windows)
+`scripts/smoke_test.py`: rastgele ajanla 1000 bölüm, 82 529 adım, 153 sn (~540 adım/sn, grafiksiz, ×20 hız). Hata, NaN veya şekil sorunu yok; 1000 bölümün hepsi çarpışmayla bitti.
+
+### Taban çizgileri (v0.2, Windows, 3 tohum)
+`python scripts/run_baselines.py --backend unity --unity-exe <exe>` (bölüm sınırı 5000 adım; değerler ortalama ± standart sapma)
+
+| Ajan | Tohum | Bölüm | Ödül | Geçilen boru | Bölüm uzunluğu | Sınıra ulaşma |
+|---|---|---|---|---|---|---|
+| random | 0 | 100 | -1.00 ± 0.00 | 0.00 ± 0.00 | 82.14 ± 3.25 | %0 |
+| random | 1 | 100 | -1.00 ± 0.00 | 0.00 ± 0.00 | 83.27 ± 3.61 | %0 |
+| random | 2 | 100 | -1.00 ± 0.00 | 0.00 ± 0.00 | 82.66 ± 3.27 | %0 |
+| random | tümü | 300 | -1.00 ± 0.00 | 0.00 ± 0.00 | 82.69 ± 3.40 | %0 |
+| rule | 0 | 30 | 45.03 ± 7.81 | 45.10 ± 7.57 | 4809.33 ± 759.16 | %93 |
+| rule | 1 | 30 | 43.07 ± 11.85 | 43.20 ± 11.55 | 4618.73 ± 1157.84 | %87 |
+| rule | 2 | 30 | 44.27 ± 9.35 | 44.37 ± 9.08 | 4735.67 ± 910.33 | %90 |
+| rule | tümü | 90 | 44.12 ± 9.73 | 44.22 ± 9.47 | 4721.24 ± 949.14 | %90 |
+
+- Rastgele ajan hiç boru geçemiyor: ilk boru ~238. adımda geliyor, ajan ~83. adımda çarpıyor. RL ajanları için alt sınır budur.
+- Kural tabanlı ajan bölümlerin %90'ında 5000 adım sınırına çarpmadan ulaşıyor (~44 boru). RL ajanlarının en az bu seviyeye ulaşması beklenir.
+- 5000 adımlık sınır nedeniyle kural ajanının skoru tavan etkisi taşır; Unity'deki `MaxStep` 10000'dir.
+
 ---
 
 ## İP1 - Python ile Unity ML-Agents bağlantısı (Mina Deri)

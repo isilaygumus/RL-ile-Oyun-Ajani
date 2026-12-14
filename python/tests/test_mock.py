@@ -28,7 +28,7 @@ def test_pipe_collision_ends_episode():
     b.reset(seed=0)
     c = b.config
     # boşluğu kuşun çok üstüne koy, boruyu kuşun hemen önüne al
-    b.pipes = [Pipe(x=c.kus_x + 0.1, gap_center=b.bird_y + 3.0)]
+    b.pipes = [Pipe(x=c.kus_x + 0.1, base_y=b.bird_y + 3.0)]
     _, reward, terminated, _, info = b.step(NOOP)
     assert terminated and info["crash"] == "boru"
     assert reward == c.odul_carpisma
@@ -40,7 +40,7 @@ def test_passing_pipe_gives_reward_and_score():
     c = b.config
     # boruyu kuşun hemen arkasına, boşluğu kuşun hizasına koy
     edge = c.kus_x - c.kus_yaricap - c.boru_yari_genislik
-    b.pipes = [Pipe(x=edge + 0.01, gap_center=b.bird_y), Pipe(x=edge + c.boru_mesafesi, gap_center=0.0)]
+    b.pipes = [Pipe(x=edge + 0.01, base_y=b.bird_y), Pipe(x=edge + c.boru_mesafesi, base_y=0.0)]
     _, reward, terminated, _, info = b.step(FLAP)
     assert not terminated
     assert info["score"] == 1
