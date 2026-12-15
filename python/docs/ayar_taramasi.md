@@ -25,3 +25,14 @@ Ana sonuçlarda alpha 0.1 / 12 kutu korunur (gerçek oyunda tohum 1: 87.96, tohu
 | D: lr 5e-4, hedef 5000 | 3.05 | 40.60 | 21.8 |
 
 Seçilen: B (lr 1e-4).
+
+## PPO (200k adım), tohum 0 / tohum 1 -> ortalama
+
+| Ayar | Tohum 0 | Tohum 1 | Ortalama |
+|---|---|---|---|
+| A: lr 3e-4, entropi 0 (varsayılan) | 62.45 | 77.20 | 69.8 |
+| B: lr 1e-4, entropi 0 | 124.00 | 124.00 | 124.0 |
+| C: lr 3e-4, entropi 0.01 | 124.00 | 92.85 | 108.4 |
+| D: lr 1e-4, entropi 0.01 | 124.00 | 124.00 | 124.0 |
+
+Seçilen: B (lr 1e-4). B ile D berabere; daha basit olan B seçildi.
