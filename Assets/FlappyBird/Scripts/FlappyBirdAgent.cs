@@ -12,9 +12,10 @@ public class FlappyBirdAgent : Agent
     private PipeSpawner spawner;
     private GameManager gameManager;
 
-    private float defaultYercekimi;
-    private float currentBoruAraligi = 3.5f;
+    private float defaultGravity;
+    private float currentPipeGap = 3.5f;
     private bool sceneReady;
+    private const int ObservationCount = 10;
 
     public override void Initialize()
     {
@@ -24,7 +25,7 @@ public class FlappyBirdAgent : Agent
         spawner = FindObjectOfType<PipeSpawner>();
         gameManager = FindObjectOfType<GameManager>();
 
-        defaultYercekimi = player.Yercekimi;
+        defaultGravity = player.Yercekimi;
 
         gameManager.OnScore += HandleScore;
         gameManager.OnGameOver += HandleGameOver;
@@ -42,18 +43,18 @@ public class FlappyBirdAgent : Agent
         if (!sceneReady) return;
 
         EnvironmentParameters env = Academy.Instance.EnvironmentParameters;
-        float kaymaHizi   = env.GetWithDefault("kayma_hizi", 2f);
-        float yercekimi   = env.GetWithDefault("yercekimi", defaultYercekimi);
-        float boruAraligi = env.GetWithDefault("boru_araligi", 3.5f);
-        int tohum         = Mathf.RoundToInt(env.GetWithDefault("tohum", 0f));
-        int bolum = Mathf.RoundToInt(env.GetWithDefault("bolum", spawner.Bolum));
+        float scrollSpeed   = env.GetWithDefault("kayma_hizi", 2f);
+        float gravity   = env.GetWithDefault("yercekimi", defaultGravity);
+        float pipeGap = env.GetWithDefault("boru_araligi", 3.5f);
+        int seed         = Mathf.RoundToInt(env.GetWithDefault("tohum", 0f));
+        int level = Mathf.RoundToInt(env.GetWithDefault("bolum", spawner.Bolum));
 
-        player.Yercekimi = yercekimi;
-        spawner.SetParameters(kaymaHizi, boruAraligi);
-        spawner.SetBolum(bolum);
-        currentBoruAraligi = boruAraligi;
+        player.Yercekimi = gravity;
+        spawner.SetParameters(scrollSpeed, pipeGap);
+        spawner.SetBolum(level);
+        currentPipeGap = pipeGap;
 
-        gameManager.ResetForEpisode(tohum);
+        gameManager.ResetForEpisode(seed);
     }
 
     public override void CollectObservations(VectorSensor sensor)
@@ -61,7 +62,7 @@ public class FlappyBirdAgent : Agent
         // Sahne kapanırken (Agent.OnDisable) nesneler yok edilmiş olabilir.
         if (spawner == null || player == null)
         {
-            for (int i = 0; i < 8; i++) sensor.AddObservation(0f);
+            for (int i = 0; i < ObservationCount; i++) sensor.AddObservation(0f);
             return;
         }
 
@@ -73,6 +74,9 @@ public class FlappyBirdAgent : Agent
 
         AddPipeObservations(sensor, pipes, 0, bird);
         AddPipeObservations(sensor, pipes, 1, bird);
+
+        AddPipeVelocity(sensor, pipes, 0);
+        AddPipeVelocity(sensor, pipes, 1);
     }
 
     private void AddPipeObservations(VectorSensor sensor, List<PipeController> pipes, int index, Vector3 bird)
@@ -90,13 +94,19 @@ public class FlappyBirdAgent : Agent
         {
             // Önde boru yok: uzakta, boşluğu y=0 merkezli kabul et.
             dx = 1f;
-            gapTop = currentBoruAraligi * 0.5f;
-            gapBottom = -currentBoruAraligi * 0.5f;
+            gapTop = currentPipeGap * 0.5f;
+            gapBottom = -currentPipeGap * 0.5f;
         }
 
         sensor.AddObservation(Clip(dx));
         sensor.AddObservation(Clip((gapTop - bird.y) / 5f));
         sensor.AddObservation(Clip((gapBottom - bird.y) / 5f));
+    }
+
+    private void AddPipeVelocity(VectorSensor sensor, List<PipeController> pipes, int index)
+    {
+        float vy = index < pipes.Count ? pipes[index].DikeyHiz / 5f : 0f;
+        sensor.AddObservation(Clip(vy));
     }
 
     public override void OnActionReceived(ActionBuffers actions)

@@ -85,7 +85,7 @@ public class PipeSpawner : MonoBehaviour
         }
         PipeController pipe = pipePool.Dequeue();
 
-        float aralik = Mathf.Max(0f, heightOffset - boruGenlik);
+        float aralik = heightOffset;
         float randomY = (float)(rng.NextDouble() * 2.0 * aralik - aralik);
         pipe.transform.position = transform.position + new Vector3(0, randomY, 0);
 
