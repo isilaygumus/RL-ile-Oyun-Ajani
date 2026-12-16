@@ -1,3 +1,4 @@
+using UnityEngine.Serialization;  
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
@@ -6,11 +7,10 @@ using System.Collections.Generic;
 public class PipeSpawner : MonoBehaviour
 {
     [SerializeField] private GameObject pipePrefab;
-    // Ardışık borular arası yatay mesafe (eski: 2 sn × hız 2 = 4 birim)
+   
     [SerializeField] private float spawnDistance = 4f;
     [SerializeField] private float heightOffset = 1.8f;
     [SerializeField] private int poolSize = 10;
-    // Boruların doğduğu dünya x'i; kameradan/pencere boyutundan bağımsız.
     [SerializeField] private float spawnX = 10.5f;
 
     [Header("Bölüm")]
@@ -24,8 +24,29 @@ public class PipeSpawner : MonoBehaviour
     private float boruFrekans;
     public int Bolum => bolum;
 
-    private float distance;   // son borudan beri kayılan mesafe
-    private float kaymaHizi;  // boruların şu anki hızı
+    [Header("Level 3: snowballs")]  
+    [FormerlySerializedAs("hazardPrefab")]  
+    [SerializeField] private GameObject snowballPrefab;  
+    [FormerlySerializedAs("hazardPoolSize")]  
+    [SerializeField] private int snowballPoolSize = 5;  
+
+    [FormerlySerializedAs("hazardSpawnChance")]  
+    [SerializeField, Range(0f, 1f)] private float snowballSpawnChance = 0.5f;  
+    [FormerlySerializedAs("hazardHeightRange")]  
+    [SerializeField] private float snowballHeightRange = 0.8f;  
+    [FormerlySerializedAs("hazardFlySpeed")]  
+    [SerializeField] private float snowballFlySpeed = 1f;  
+
+    private bool snowballsEnabled;       
+    private bool halfwayDone;           
+    private float gapCenterOffset;     
+    private float playerX;              
+    private System.Random snowballRng = new System.Random(1);  
+    private Queue<SnowballController> snowballPool = new Queue<SnowballController>();  
+    private List<SnowballController> allSnowballs = new List<SnowballController>();  
+
+    private float distance;   
+    private float kaymaHizi;  
     private Queue<PipeController> pipePool = new Queue<PipeController>();
     private List<PipeController> allPipes = new List<PipeController>();
     private System.Random rng = new System.Random(0);
@@ -33,6 +54,8 @@ public class PipeSpawner : MonoBehaviour
     private void Awake()
     {
         SetSpawnPosition();
+        PlayerController player = FindObjectOfType<PlayerController>();  
+        playerX = player != null ? player.transform.position.x : 0f;  
         CreatePool();
         SetBolum(bolum);
     }
@@ -43,10 +66,18 @@ public class PipeSpawner : MonoBehaviour
 
         distance += kaymaHizi * Time.fixedDeltaTime;
 
+      
+        if (snowballsEnabled && !halfwayDone && distance > spawnDistance * 0.5f)  
+        {
+            TrySpawnSnowball();  
+            halfwayDone = true;  
+        }
+
         while(distance > spawnDistance)
         {
             SpawnPipe();
             distance -= spawnDistance;
+            halfwayDone = false;  
         }
     }
 
@@ -72,8 +103,67 @@ public class PipeSpawner : MonoBehaviour
             allPipes.Add(pipe);
         }
 
-        // Başlangıç hızı prefab'taki PipeController.moveSpeed (2).
+   
         if (allPipes.Count > 0) kaymaHizi = allPipes[0].MoveSpeed;
+
+        if (allPipes.Count > 0) gapCenterOffset = allPipes[0].GapCenterY - allPipes[0].transform.position.y;  
+
+        if (snowballPrefab == null) return;  
+        for (int i = 0; i < snowballPoolSize; i++)  
+        {
+            GameObject snowballObj = Instantiate(snowballPrefab);  
+            snowballObj.SetActive(false);  
+
+            SnowballController snowball = snowballObj.GetComponent<SnowballController>();  
+            snowball.Initialize(this);  
+            snowball.MoveSpeed = kaymaHizi + snowballFlySpeed;  
+
+            snowballPool.Enqueue(snowball);  
+            allSnowballs.Add(snowball);  
+        }
+    }
+
+    private void TrySpawnSnowball()  
+    {
+  
+        if (snowballRng.NextDouble() >= snowballSpawnChance) return;  
+        float y = (float)(snowballRng.NextDouble() * 2.0 * snowballHeightRange - snowballHeightRange);  
+
+        if (snowballPool.Count == 0)  
+        {
+            Debug.LogWarning("No snowballs left in the pool (missing prefab or pool too small).");  
+            return;  
+        }
+
+        float toPlayer = transform.position.x - playerX;  
+        float startX = playerX + toPlayer * (kaymaHizi + snowballFlySpeed) / Mathf.Max(kaymaHizi, 0.01f);  
+
+        SnowballController snowball = snowballPool.Dequeue();  
+        snowball.transform.position = new Vector3(startX, transform.position.y + gapCenterOffset + y, transform.position.z);  
+        snowball.gameObject.SetActive(true);  
+    }
+
+    public void ReturnSnowballToPool(SnowballController snowball)  
+    {
+        snowball.gameObject.SetActive(false);  
+        snowballPool.Enqueue(snowball);  
+    }
+
+    
+    public List<SnowballController> GetSnowballsAhead(float x)  
+    {
+        List<SnowballController> result = new List<SnowballController>();  
+        foreach (SnowballController snowball in allSnowballs)  
+        {
+            if (snowball == null) continue; 
+            if (!snowball.gameObject.activeSelf) continue;  
+            if (snowball.transform.position.x + snowball.Radius > x)  
+            {
+                result.Add(snowball);  
+            }
+        }
+        result.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));  
+        return result;  
     }
 
     private void SpawnPipe()
@@ -103,16 +193,16 @@ public class PipeSpawner : MonoBehaviour
         pipePool.Enqueue(pipe);
     }
 
-    // Boru yarı genişliği: collider genişliği 0.5 * scale 2.5 / 2
+    
     private const float PipeHalfWidth = 0.625f;
 
-    /// x'in önündeki (sağ kenarı x'i henüz geçmemiş) aktif borular, x'e göre artan sırada.
+
     public List<PipeController> GetPipesAhead(float x)
     {
         List<PipeController> result = new List<PipeController>();
         foreach (PipeController pipe in allPipes)
         {
-            if (pipe == null) continue; // sahne kapanırken yok edilmiş olabilir
+            if (pipe == null) continue; 
             if (!pipe.gameObject.activeSelf) continue;
             if (pipe.transform.position.x + PipeHalfWidth > x)
             {
@@ -130,10 +220,18 @@ public class PipeSpawner : MonoBehaviour
             case 1:
                 boruGenlik = 0f;
                 boruFrekans = 0f;
+                snowballsEnabled = false;  
                 break;
             case 2: 
                 boruGenlik = bolum2Genlik;
                 boruFrekans = bolum2Frekans;
+                snowballsEnabled = false;  
+                break;  
+            case 3:  
+                boruGenlik = 0f;  
+                boruFrekans = 0f;  
+                snowballsEnabled = true;  
+                if (snowballPrefab == null) Debug.LogWarning("Level 3 needs Snowball Prefab on PipeSpawner.");  
                 break;
             default:
                 Debug.LogWarning($"Bilinmeyen bölüm {yeniBolum}, 1.bölüm kullanılıyor.");
@@ -141,6 +239,7 @@ public class PipeSpawner : MonoBehaviour
                 yeniBolum = 1;
                 boruGenlik = 0f;
                 boruFrekans = 0f;
+                snowballsEnabled = false;  
                 break;
         }
         bolum = yeniBolum;
@@ -154,18 +253,31 @@ public class PipeSpawner : MonoBehaviour
             pipe.MoveSpeed = kaymaHizi;
             pipe.BoruAraligi = boruAraligi;
         }
+        foreach (SnowballController snowball in allSnowballs)  
+        {
+            snowball.MoveSpeed = kaymaHizi + snowballFlySpeed;  
+        }
     }
 
     public void ResetSpawner(int tohum = 0)
     {
         rng = new System.Random(tohum);
+        snowballRng = new System.Random(tohum + 1);  
         distance = 0f;
+        halfwayDone = false;  
         pipePool.Clear();   
 
         foreach(PipeController pipe in allPipes)
         {
             pipe.gameObject.SetActive(false);   
             pipePool.Enqueue(pipe);  
+        }
+
+        snowballPool.Clear();  
+        foreach (SnowballController snowball in allSnowballs)  
+        {
+            snowball.gameObject.SetActive(false);  
+            snowballPool.Enqueue(snowball);  
         }
     }
 

@@ -15,7 +15,7 @@ public class FlappyBirdAgent : Agent
     private float defaultGravity;
     private float currentPipeGap = 3.5f;
     private bool sceneReady;
-    private const int ObservationCount = 10;
+    private const int ObservationCount = 13;
 
     public override void Initialize()
     {
@@ -77,6 +77,25 @@ public class FlappyBirdAgent : Agent
 
         AddPipeVelocity(sensor, pipes, 0);
         AddPipeVelocity(sensor, pipes, 1);
+
+        AddSnowballObservations(sensor, spawner.GetSnowballsAhead(bird.x), bird);
+    }
+
+    private void AddSnowballObservations(VectorSensor sensor, List<SnowballController> snowballs, Vector3 bird)
+    {
+        if (snowballs.Count > 0)
+        {
+            Vector3 e = snowballs[0].transform.position;
+            sensor.AddObservation(Clip((e.x - bird.x) / 5f));
+            sensor.AddObservation(Clip((e.y - bird.y) / 5f));
+            sensor.AddObservation(1f);
+        }
+        else
+        {
+            sensor.AddObservation(1f);
+            sensor.AddObservation(0f);
+            sensor.AddObservation(0f);
+        }
     }
 
     private void AddPipeObservations(VectorSensor sensor, List<PipeController> pipes, int index, Vector3 bird)
