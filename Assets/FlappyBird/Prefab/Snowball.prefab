@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 2846886656394286107}
   - component: {fileID: 1743399711969902598}
   m_Layer: 0
-  m_Name: Hazard
+  m_Name: Snowball
   m_TagString: Obstacle
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
