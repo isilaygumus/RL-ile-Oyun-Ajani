@@ -13,7 +13,7 @@ biri değişirse önce bu belge güncellenir.
 |---|---|---|---|
 | v1 | v0.2 | 8 | kuş + 2 boru |
 | v2a | v0.3a (ara derleme, isteğe bağlı) | 10 | boru dikey hızları |
-| v2 | v0.3 | 13 | kar topu |
+| v2 | v0.4 | 13 | kar topu |
 
 **Kural: yeni gözlemler her zaman sona eklenir, eski indeksler değişmez.**
 Böylece v1 için yazılmış kod (Q-öğrenme durum kutulama, kural tabanlı ajan, testler) v2'de bozulmadan çalışır.
@@ -64,10 +64,10 @@ Notlar:
 | Özellik | Değer | Neden |
 |---|---|---|
 | Hareket | sola, `kayma_hizi` ile (borularla aynı hız); dikey hareket yok | yeni fizik yok; hız sabit ve bilinen olduğu için 3 gözlem (`dx`, `dy`, `var`) yeterli |
-| Doğma anı | `PipeSpawner.distance` her `spawnDistance / 2`'yi geçtiğinde (iki borunun tam ortası) | borularla aynı hızda gittiği için hiçbir zaman bir boruyla çakışmaz; her bölüm geçilebilir |
+| Doğma anı | `PipeSpawner.distance` her `spawnDistance / 2`'yi geçtiğinde (iki borunun tam ortası) | kayma hızı + snowballFlySpeed (1). Oyuncunun x konumuna geldiğinde tam iki borunun ortasında oluyor, bu yüzden daha sağdan doğuyor; her bölüm geçilebilir |
 | Doğma olasılığı | her boru arasında `0.5` (`kartopuRng.NextDouble() < 0.5`) | ajan kar toplu ve kar topsuz durumları birlikte görür |
 | Doğma x'i | `spawnX` (borularla aynı) | |
-| Doğma y'si | `[-1.5, 1.5]` aralığında düzgün dağılımlı (`kartopuRng`, olasılık çekiminden sonra) | boşlukların bulunduğu bant; kuşun yolunu keser |
+| Doğma y'si | `boşluk merkezi bandı ± snowballHeightRange (0.8)` aralığında düzgün dağılımlı (`kartopuRng`, olasılık çekiminden sonra) | boşlukların bulunduğu bant; kuşun yolunu keser |
 | Yarıçap | `0.35` | kuş üstünden ya da altından geçebilir |
 | Çarpışma | `CircleCollider2D`, etiket `Obstacle` | mevcut çarpışma kodu bölümü -1 ile bitirir; ek kod gerekmez |
 | RNG | `kartopuRng = new System.Random(tohum + 1)`, `ResetSpawner`'da yeniden kurulur | boru dizisi değişmez |
