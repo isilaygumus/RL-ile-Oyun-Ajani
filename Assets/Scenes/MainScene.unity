@@ -233,9 +233,14 @@ MonoBehaviour:
   heightOffset: 0.8
   poolSize: 10
   spawnX: 10.5
-  bolum: 2
+  bolum: 3
   bolum2Genlik: 0.8
   bolum2Frekans: 0.4
+  snowballPrefab: {fileID: 7619128462680516722, guid: e968eab28ca451147a6d845430a94992, type: 3}
+  snowballPoolSize: 5
+  snowballSpawnChance: 0.5
+  snowballHeightRange: 0.8
+  snowballFlySpeed: 1
 --- !u!4 &93622717
 Transform:
   m_ObjectHideFlags: 0
@@ -734,7 +739,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_BrainParameters:
-    VectorObservationSize: 10
+    VectorObservationSize: 13
     NumStackedVectorObservations: 1
     m_ActionSpec:
       m_NumContinuousActions: 0

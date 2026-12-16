@@ -76,10 +76,14 @@ def test_snowball_contract(env, bolum, backend_name):
     assert np.any(var > 0.5), "3. bölümde hiç kar topu görülmedi"
     # aynı kar topu ve aynı boru ardışık adımlarda izleniyorsa ikisinin dx'i aynı hızla azalmalı
     both = (var[1:] > 0.5) & (var[:-1] > 0.5) & (traj[1:, KX] < traj[:-1, KX]) \
-        & (traj[1:, DX] < traj[:-1, DX]) & (traj[1:, DX] < 0.999)
+        & (traj[1:, DX] < traj[:-1, DX]) & (traj[1:, DX] < 0.999) \
+        & (traj[:-1, KX] < 0.999)
     assert both.sum() > 20
-    np.testing.assert_allclose(np.diff(traj[:, KX])[both], np.diff(traj[:, DX])[both], atol=1e-4)
 
+    kx = np.diff(traj[:, KX])[both]
+    dx = np.diff(traj[:, DX])[both]
+    np.testing.assert_allclose(kx, np.median(kx), atol=1e-4)
+    assert np.median(kx) <= np.median(dx) + 1e-4
 
 # --- yalnızca sahte ortam --------------------------------------------------
 
