@@ -49,6 +49,7 @@ class MockConfig:
     # 3. bölüm: kar topu
     kartopu_olasilik: float = 0.5   # her iki boru arasında
     kartopu_yaricap: float = 0.35
+    kartopu_ucus_hizi: float = 1.0
     kartopu_y_min: float | None = None  # None: boşluk merkezlerinin bandı (borularla aynı aralık)
     kartopu_y_max: float | None = None
     # önde kar topu yokken kartopu_dx (Unity'deki normalize 1.0 = 5 birim)
@@ -133,7 +134,7 @@ class MockBackend:
             p.x -= c.kayma_hizi * c.dt
             p.t += c.dt
         for s in self.snowballs:
-            s.x -= c.kayma_hizi * c.dt
+            s.x -= (c.kayma_hizi + c.kartopu_ucus_hizi) * c.dt
 
         reward = c.odul_hayatta
         for p in self.pipes:
@@ -169,7 +170,9 @@ class MockBackend:
         lo, hi = self._gap_band(0.0)
         lo = c.kartopu_y_min if c.kartopu_y_min is not None else lo
         hi = c.kartopu_y_max if c.kartopu_y_max is not None else hi
-        self.snowballs.append(Snowball(x=x, y=float(self._kt_rng.uniform(lo, hi)), r=c.kartopu_yaricap))
+        y = float(self._kt_rng.uniform(lo, hi))
+        x = c.kus_x + (x - c.kus_x) * (c.kayma_hizi + c.kartopu_ucus_hizi) / c.kayma_hizi
+        self.snowballs.append(Snowball(x=x, y=y, r=c.kartopu_yaricap))
 
     def _gap_band(self, genlik: float) -> tuple[float, float]:
         """Boşluk merkezinin (salınım dahil) ekranda kalabileceği aralık."""
