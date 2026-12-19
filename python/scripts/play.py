@@ -31,6 +31,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--backend", choices=["unity", "mock"], default="unity")
     p.add_argument("--unity-exe", default=None)
+    p.add_argument("--bolum", type=int, default=1, choices=[1, 2, 3], help="oyun bölümü: 1 sabit borular, 2 hareketli borular, 3 kar topu")
     p.add_argument("--model", default=None, help="uzantısız model yolu (..._qtable veya ..._best)")
     p.add_argument("--which", choices=["final", "best"], default="final", help="--model yoksa hangisi")
     p.add_argument("--episodes", type=int, default=3)
@@ -49,7 +50,7 @@ def main() -> None:
     if args.backend == "unity":
         kwargs = {"exe_path": args.unity_exe, "no_graphics": False,
                   "time_scale": args.time_scale, "worker_id": args.worker_id}
-    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, **kwargs)
+    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kwargs)
     try:
         for ep in range(args.episodes):
             obs, _ = env.reset(seed=args.seed + ep)

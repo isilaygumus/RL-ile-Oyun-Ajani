@@ -89,6 +89,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--backend", choices=["mock", "unity"], default="mock")
     p.add_argument("--unity-exe", default=None)
+    p.add_argument("--bolum", type=int, default=1, choices=[1, 2, 3], help="oyun bölümü: 1 sabit borular, 2 hareketli borular, 3 kar topu")
     p.add_argument("--worker-id", type=int, default=0, help="eğitim portu; değerlendirme +1 kullanır")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", type=int, default=200_000, help="eğitim bütçesi (ortam adımı)")
@@ -109,7 +110,7 @@ def main() -> None:
 
     def make_env(worker_id):
         kw = {"exe_path": args.unity_exe, "worker_id": worker_id} if args.backend == "unity" else {}
-        return FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, **kw)
+        return FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kw)
 
     env = make_env(args.worker_id)
     eval_env = make_env(args.worker_id + 1)
@@ -118,7 +119,7 @@ def main() -> None:
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
-    stem = out / f"ppo_{args.backend}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = out / f"ppo_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     t0 = time.perf_counter()
 
     model = PPO(
@@ -148,6 +149,7 @@ def main() -> None:
         w.writerows(cb.curve)
 
     summary = {
+        "bolum": args.bolum,
         "algo": "ppo",
         "args": vars(args),
         "seeds": {"validation_start": val_seed, "test_start": test_seed},

@@ -52,6 +52,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--backend", choices=["mock", "unity"], default="mock")
     p.add_argument("--unity-exe", default=None)
+    p.add_argument("--bolum", type=int, default=1, choices=[1, 2, 3], help="oyun bölümü: 1 sabit borular, 2 hareketli borular, 3 kar topu")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", type=int, default=1_000_000, help="eğitim bütçesi (ortam adımı)")
     p.add_argument("--max-steps", type=int, default=10_000, help="bölüm başına adım sınırı")
@@ -68,7 +69,7 @@ def main() -> None:
     args = p.parse_args()
 
     kwargs = {"exe_path": args.unity_exe} if args.backend == "unity" else {}
-    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, **kwargs)
+    env = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kwargs)
     agent = QLearningAgent(
         bins=BINS_UNITY if args.backend == "unity" else BINS_MOCK,
         n_bins=args.n_bins, alpha=args.alpha, gamma=args.gamma,
@@ -83,7 +84,7 @@ def main() -> None:
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
-    stem = out / f"qlearning_{args.backend}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = out / f"qlearning_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     curve, episodes = [], []
     step, episode, next_eval = 0, 0, 0
     best = {"score": -1.0, "step": None}
@@ -142,6 +143,7 @@ def main() -> None:
                 w.writerows(rows)
 
     summary = {
+        "bolum": args.bolum,
         "args": vars(args),
         "seeds": {"validation_start": val_seed, "test_start": test_seed},
         "best_step": best["step"],
