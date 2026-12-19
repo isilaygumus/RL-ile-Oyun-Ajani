@@ -29,7 +29,7 @@ import numpy as np
 
 from flappy_rl import FlappyBirdEnv
 from flappy_rl.evaluation import run_episodes, summarize
-from flappy_rl.qlearning import BINS_MOCK, BINS_UNITY, QLearningAgent
+from flappy_rl.qlearning import BINS_MOCK, BINS_UNITY, FEATURE_SETS, QLearningAgent, default_features
 
 VAL_SEED_OFFSET = 1_000_000   # doğrulama: en iyi anı seçmek için
 TEST_SEED_OFFSET = 2_000_000  # test: rapordaki sayılar için
@@ -58,13 +58,16 @@ def main() -> None:
     p.add_argument("--max-steps", type=int, default=10_000, help="bölüm başına adım sınırı")
     p.add_argument("--alpha", type=float, default=0.1)
     p.add_argument("--gamma", type=float, default=0.99)
-    p.add_argument("--n-bins", type=int, default=12)
+    p.add_argument("--n-bins", type=int, default=12, help="temel gözlemlerin kutu sayısı")
+    p.add_argument("--features", choices=sorted(FEATURE_SETS), default=None,
+                   help="durum tanımı; verilmezse bölüme göre (1: temel, 2: hiz, 3: kartopu)")
     p.add_argument("--eps-start", type=float, default=0.1)
     p.add_argument("--eps-end", type=float, default=0.01)
     p.add_argument("--eps-decay", type=float, default=0.5, help="epsilon'un bütçenin ne kadarında azalacağı")
     p.add_argument("--eval-every", type=int, default=50_000)
     p.add_argument("--eval-episodes", type=int, default=20, help="doğrulama bölümü sayısı")
     p.add_argument("--test-episodes", type=int, default=100, help="eğitim sonu test bölümü sayısı")
+    p.add_argument("--tag", default="", help="deney etiketi (ör. kartopsuz); dosya adına ve yöntem adına eklenir")
     p.add_argument("--out", default="results")
     args = p.parse_args()
 
@@ -73,18 +76,21 @@ def main() -> None:
     agent = QLearningAgent(
         bins=BINS_UNITY if args.backend == "unity" else BINS_MOCK,
         n_bins=args.n_bins, alpha=args.alpha, gamma=args.gamma,
+        features=FEATURE_SETS[args.features] if args.features else default_features(args.bolum),
         eps_start=args.eps_start, eps_end=args.eps_end,
         eps_decay_steps=int(args.eps_decay * args.steps), seed=args.seed,
     )
     # Bölüm tohumlarını kendi RNG'mizden üretiyoruz; ara değerlendirmeler
     # env.reset(seed=...) çağırsa da eğitim tohum dizisi bozulmaz.
     seed_rng = np.random.default_rng(args.seed)
+    print(f"Durum: {', '.join(agent.features)} -> {int(np.prod(agent.q.shape[:-1])):,} durum", flush=True)
     val_seed = VAL_SEED_OFFSET + args.seed
     test_seed = TEST_SEED_OFFSET + args.seed
 
     out = Path(args.out)
     out.mkdir(exist_ok=True)
-    stem = out / f"qlearning_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
+    method = "qlearning" + (f"-{args.tag}" if args.tag else "")
+    stem = out / f"{method}_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     curve, episodes = [], []
     step, episode, next_eval = 0, 0, 0
     best = {"score": -1.0, "step": None}
@@ -144,6 +150,8 @@ def main() -> None:
 
     summary = {
         "bolum": args.bolum,
+        "method": method,
+        "features": list(agent.features),
         "args": vars(args),
         "seeds": {"validation_start": val_seed, "test_start": test_seed},
         "best_step": best["step"],

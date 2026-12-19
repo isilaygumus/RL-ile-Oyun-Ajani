@@ -1,9 +1,10 @@
 """Tablo tabanlı Q-öğrenme ajanı (Watkins ve Dayan, 1992). NumPy ile yazıldı.
 
 Öneride tanımlandığı gibi:
-  * Durum: 8 gözlemin 3'lük alt kümesi (kus_hiz, boru1_dx, boru1_alt_dy),
-    her biri eşit aralıklı kutulara bölünür. Aralık dışı değer en yakın uç
-    kutuya atanır.
+  * Durum: gözlemlerin küçük bir alt kümesi, her biri eşit aralıklı kutulara
+    bölünür; aralık dışı değer en yakın uç kutuya atanır. 1. bölümde
+    (kus_hiz, boru1_dx, boru1_alt_dy); 2. bölümde + boru1_vy; 3. bölümde
+    + kartopu_dx, kartopu_dy (bkz. FEATURE_SETS).
   * Güncelleme: Q(s,a) <- Q(s,a) + alfa * [r + gamma * max_a' Q(s',a') - Q(s,a)]
     Bölüm çarpışmayla bittiyse (terminated) hedef yalnızca r'dir; adım
     sınırıyla kesildiyse (truncated) sonraki duruma göre tahmin yapılır.
@@ -30,10 +31,39 @@ from .obs import N_ACTIONS, OBS_INDEX
 # Q-öğrenmede kullanılan gözlemler (öneri, Yöntem İP2)
 FEATURES = ("kus_hiz", "boru1_dx", "boru1_alt_dy")
 
+# Bölümlere göre durum tanımları. 1. bölümde temel 3 gözlem yeterli;
+# 2. bölümde borunun dikey hızı, 3. bölümde kar topunun konumu eklenir.
+# kartopu_var ayrıca kullanılmaz: kar topu yokken kartopu_dx en uzak kutuya düşer
+# ("uzakta ya da yok"), böylece durum sayısı yarıya iner.
+FEATURE_SETS = {
+    "temel": FEATURES,
+    "hiz": FEATURES + ("boru1_vy",),
+    "kartopu": FEATURES + ("kartopu_dx", "kartopu_dy"),
+    "hiz_kartopu": FEATURES + ("boru1_vy", "kartopu_dx", "kartopu_dy"),
+}
+DEFAULT_FEATURE_SET = {1: "temel", 2: "hiz", 3: "kartopu"}
+
 # Kutu aralıkları (alt, üst). Unity gözlemleri [-1, 1]'e ölçekli,
 # sahte ortam ise ham dünya birimleri kullanıyor (bkz. obs.py).
-BINS_UNITY = {"kus_hiz": (-1.0, 1.0), "boru1_dx": (-0.2, 1.0), "boru1_alt_dy": (-1.0, 1.0)}
-BINS_MOCK = {"kus_hiz": (-8.0, 6.0), "boru1_dx": (-0.8, 4.2), "boru1_alt_dy": (-6.0, 4.0)}
+BINS_UNITY = {"kus_hiz": (-1.0, 1.0), "boru1_dx": (-0.2, 1.0), "boru1_alt_dy": (-1.0, 1.0),
+              "boru1_vy": (-0.4, 0.4),          # en büyük boru hızı ~0.40 (sözleşme v2)
+              "kartopu_dx": (0.0, 0.6),         # 3 birimden uzak (veya yok) -> son kutu
+              "kartopu_dy": (-0.5, 0.5),        # +-2.5 birim
+              "kartopu_var": (-0.5, 1.5)}
+BINS_MOCK = {"kus_hiz": (-8.0, 6.0), "boru1_dx": (-0.8, 4.2), "boru1_alt_dy": (-6.0, 4.0),
+             "boru1_vy": (-2.0, 2.0),
+             "kartopu_dx": (0.0, 3.0),
+             "kartopu_dy": (-2.5, 2.5),
+             "kartopu_var": (-0.5, 1.5)}
+
+# Ek gözlemlerin kutu sayıları (n_bins bir sayı verilirse yalnızca temel gözlemlere uygulanır).
+# boru1_vy: aşağı / duruyor / yukarı. kartopu_dx: yakın / orta / uzak-yok. kartopu_dy: altta / hizada / üstte.
+# (sahte ortamda 2x3, 3x3 ve 4x5 denendi; 3x3 doğrulamada en iyisiydi, bkz. docs/ayar_taramasi.md)
+EXTRA_N_BINS = {"boru1_vy": 3, "kartopu_dx": 3, "kartopu_dy": 3, "kartopu_var": 2}
+
+
+def default_features(bolum: int) -> tuple[str, ...]:
+    return FEATURE_SETS[DEFAULT_FEATURE_SET.get(int(bolum), "temel")]
 
 
 class QLearningAgent:
@@ -43,6 +73,7 @@ class QLearningAgent:
         self,
         bins: dict[str, tuple[float, float]] = BINS_UNITY,
         n_bins: int | dict[str, int] = 12,
+        features: tuple[str, ...] | list[str] = FEATURES,
         alpha: float = 0.1,
         gamma: float = 0.99,
         eps_start: float = 0.1,
@@ -50,8 +81,12 @@ class QLearningAgent:
         eps_decay_steps: int = 500_000,
         seed: int | None = None,
     ) -> None:
-        self.bins = {k: tuple(map(float, bins[k])) for k in FEATURES}
-        self.n_bins = {k: int(n_bins[k] if isinstance(n_bins, dict) else n_bins) for k in FEATURES}
+        self.features = tuple(features)
+        self.bins = {k: tuple(map(float, bins[k])) for k in self.features}
+        if isinstance(n_bins, dict):
+            self.n_bins = {k: int(n_bins[k]) for k in self.features}
+        else:
+            self.n_bins = {k: int(EXTRA_N_BINS[k] if k in EXTRA_N_BINS else n_bins) for k in self.features}
         self.alpha = alpha
         self.gamma = gamma
         self.eps_start = eps_start
@@ -59,7 +94,7 @@ class QLearningAgent:
         self.eps_decay_steps = eps_decay_steps
         self.seed = seed
         self.rng = np.random.default_rng(seed)
-        self.q = np.zeros([self.n_bins[k] for k in FEATURES] + [N_ACTIONS], dtype=np.float64)
+        self.q = np.zeros([self.n_bins[k] for k in self.features] + [N_ACTIONS], dtype=np.float64)
         self.visits = np.zeros(self.q.shape[:-1], dtype=np.int64)
         self.steps = 0          # learn() çağrısı sayısı -> epsilon bununla azalır
         self.greedy = False     # True: değerlendirme modu (epsilon = 0)
@@ -67,7 +102,7 @@ class QLearningAgent:
     # --- durum ayrıklaştırma -------------------------------------------------
     def state(self, obs: np.ndarray) -> tuple[int, ...]:
         idx = []
-        for k in FEATURES:
+        for k in self.features:
             lo, hi = self.bins[k]
             n = self.n_bins[k]
             b = int(np.floor((float(obs[OBS_INDEX[k]]) - lo) / (hi - lo) * n))
@@ -105,7 +140,7 @@ class QLearningAgent:
 
     # --- kaydet / yükle -----------------------------------------------------------
     def config(self) -> dict:
-        return {"features": FEATURES, "bins": self.bins, "n_bins": self.n_bins, "alpha": self.alpha,
+        return {"features": list(self.features), "bins": self.bins, "n_bins": self.n_bins, "alpha": self.alpha,
                 "gamma": self.gamma, "eps_start": self.eps_start, "eps_end": self.eps_end,
                 "eps_decay_steps": self.eps_decay_steps, "seed": self.seed}
 
@@ -118,7 +153,7 @@ class QLearningAgent:
     def load(cls, path: str | Path) -> "QLearningAgent":
         path = Path(path)
         cfg = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-        cfg.pop("features", None)
+        cfg["features"] = tuple(cfg.get("features", FEATURES))   # eski kayıtlarda temel 3 gözlem
         agent = cls(**cfg)
         data = np.load(path.with_suffix(".npz"))
         agent.q, agent.visits, agent.steps = data["q"], data["visits"], int(data["steps"])

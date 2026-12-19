@@ -28,7 +28,12 @@ pip install -r requirements-unity.txt
 | `scripts/evaluate.py` | baseline değerlendirme, CSV/JSON'u `results/`'a yazar |
 | `scripts/smoke_test.py` | bölüm bazlı 1000 bölümlük duman testi (`--bolum 1 2 3`) |
 | `scripts/run_baselines.py` | taban çizgileri × tohumlar (`--bolum`), CSV + Markdown özet tablo |
-| `scripts/compare.py` | tüm yöntemlerin sonuçlarından karşılaştırma tablosu ve grafikler |
+| `scripts/compare.py` | tüm yöntemlerin sonuçlarından karşılaştırma tablosu (ortalama ± std, %95 güven aralığı, örnek verimliliği) ve grafikler |
+| `scripts/train_qlearning.py`, `train_dqn.py`, `train_ppo.py` | eğitim (`--bolum`, `--tag`; Q-öğrenme `--features`, DQN/PPO `--hide-obs`) |
+| `scripts/run_queue.py` | gece eğitim kuyruğu, Mac ve Windows'ta aynı (bkz. `docs/gece_rehberi.md`) |
+| `scripts/sonuclari_topla.py` | Unity sonuçlarını `docs/sonuclar_v04/`'e kopyalar (GitHub'a göndermek için) |
+| `scripts/eval_cross.py` | genelleme testi: bir bölümde eğitilen modelleri diğer bölümlerde test eder |
+| `flappy_rl/wrappers.py` | `HideObs`: ablasyon için gözlem gizleme |
 
 Gözlem sözleşmesi: **`../docs/gozlem_sozlesmesi_v2.md`** (indeksler, ölçekler, bölümler, ödüller, tohumlar).
 `dy = boşluk kenarı y - kuş y`. Unity tarafı değişirse yalnızca `obs.py` değişir.

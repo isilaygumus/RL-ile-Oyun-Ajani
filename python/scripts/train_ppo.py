@@ -25,6 +25,7 @@ from stable_baselines3.common.callbacks import BaseCallback
 
 from flappy_rl import FlappyBirdEnv
 from flappy_rl.evaluation import run_episodes, summarize
+from flappy_rl.wrappers import HIDEABLE, HideObs
 
 VAL_SEED_OFFSET = 1_000_000
 TEST_SEED_OFFSET = 2_000_000
@@ -105,21 +106,25 @@ def main() -> None:
     p.add_argument("--eval-every", type=int, default=10_000)
     p.add_argument("--eval-episodes", type=int, default=20)
     p.add_argument("--test-episodes", type=int, default=100)
+    p.add_argument("--tag", default="", help="deney etiketi (ör. kartopsuz); dosya adına ve yöntem adına eklenir")
+    p.add_argument("--hide-obs", nargs="*", default=[], choices=HIDEABLE, help="ablasyon: bu gözlemleri gizle (ör. kartopu)")
     p.add_argument("--out", default="results")
     args = p.parse_args()
 
     def make_env(worker_id):
         kw = {"exe_path": args.unity_exe, "worker_id": worker_id} if args.backend == "unity" else {}
-        return FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kw)
+        e = FlappyBirdEnv(args.backend, max_episode_steps=args.max_steps, bolum=args.bolum, **kw)
+        return HideObs(e, args.hide_obs) if args.hide_obs else e
 
     env = make_env(args.worker_id)
     eval_env = make_env(args.worker_id + 1)
     val_seed = VAL_SEED_OFFSET + args.seed
     test_seed = TEST_SEED_OFFSET + args.seed
 
+    method = "ppo" + (f"-{args.tag}" if args.tag else "")
     out = Path(args.out)
     out.mkdir(exist_ok=True)
-    stem = out / f"ppo_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = out / f"{method}_{args.backend}_bolum{args.bolum}_seed{args.seed}_{datetime.now():%Y%m%d_%H%M%S}"
     t0 = time.perf_counter()
 
     model = PPO(
@@ -151,6 +156,7 @@ def main() -> None:
     summary = {
         "bolum": args.bolum,
         "algo": "ppo",
+        "method": method,
         "args": vars(args),
         "seeds": {"validation_start": val_seed, "test_start": test_seed},
         "best_step": cb.best["step"],

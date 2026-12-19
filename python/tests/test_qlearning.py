@@ -81,3 +81,31 @@ def test_greedy_act_does_not_touch_rng():
     for v in np.linspace(-1, 1, 20):
         a.act(obs_with(v, 0.5, -v))
     assert a.rng.bit_generator.state == before
+
+
+def test_feature_sets_add_dimensions_and_roundtrip(tmp_path):
+    from flappy_rl.qlearning import BINS_UNITY, default_features
+    assert default_features(1) == ("kus_hiz", "boru1_dx", "boru1_alt_dy")
+    assert "boru1_vy" in default_features(2)
+    assert "kartopu_dx" in default_features(3) and "kartopu_dy" in default_features(3)
+    a = QLearningAgent(bins=BINS_UNITY, n_bins=8, features=default_features(3), seed=0)
+    assert a.q.shape == (8, 8, 8, 3, 3, 2)
+    o = obs_with(0.0, 0.5, 0.0)
+    o[OBS_INDEX["kartopu_dx"]] = 1.0          # kar topu yok -> en uzak kutu
+    assert a.state(o)[3] == 2
+    o[OBS_INDEX["kartopu_dx"]] = 0.05         # yakın kar topu -> ilk kutu
+    assert a.state(o)[3] == 0
+    a.q[a.state(o)] = [0.0, 1.0]
+    a.save(tmp_path / "m")
+    b = QLearningAgent.load(tmp_path / "m")
+    assert b.features == a.features and b.q.shape == a.q.shape and b.act(o) == 1
+
+
+def test_old_saved_models_still_load(tmp_path):
+    import json
+    a = QLearningAgent(bins=BINS, n_bins=6, seed=0)
+    a.save(tmp_path / "eski")
+    cfg = json.loads((tmp_path / "eski.json").read_text())
+    cfg.pop("features")                        # eski kayıtlarda alan yoktu
+    (tmp_path / "eski.json").write_text(json.dumps(cfg))
+    assert QLearningAgent.load(tmp_path / "eski").features == ("kus_hiz", "boru1_dx", "boru1_alt_dy")
