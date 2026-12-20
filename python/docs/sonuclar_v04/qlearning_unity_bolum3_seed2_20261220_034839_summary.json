@@ -1,0 +1,62 @@
+{
+  "bolum": 3,
+  "method": "qlearning",
+  "features": [
+    "kus_hiz",
+    "boru1_dx",
+    "boru1_alt_dy",
+    "kartopu_dx",
+    "kartopu_dy"
+  ],
+  "args": {
+    "backend": "unity",
+    "unity_exe": "..\\..\\FlappyBird_v0.4_win\\flappybird.exe",
+    "bolum": 3,
+    "seed": 2,
+    "steps": 1000000,
+    "max_steps": 10000,
+    "alpha": 0.1,
+    "gamma": 0.99,
+    "n_bins": 12,
+    "features": null,
+    "eps_start": 0.1,
+    "eps_end": 0.01,
+    "eps_decay": 0.5,
+    "eval_every": 50000,
+    "eval_episodes": 20,
+    "test_episodes": 100,
+    "tag": "",
+    "out": "results"
+  },
+  "seeds": {
+    "validation_start": 1000002,
+    "test_start": 2000002
+  },
+  "best_step": 900320,
+  "best_validation_score": 1.5,
+  "test_final": {
+    "episodes": 100,
+    "reward_mean": -0.32,
+    "reward_std": 0.7089613971340489,
+    "length_mean": 376.23,
+    "length_std": 62.022780923910155,
+    "score_mean": 0.68,
+    "score_std": 0.7089613971340489,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 1.0
+  },
+  "test_best": {
+    "episodes": 100,
+    "reward_mean": 0.53,
+    "reward_std": 2.061944752319073,
+    "length_mean": 468.6,
+    "length_std": 196.32075382862195,
+    "score_mean": 1.53,
+    "score_std": 2.061944752319073,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 1.0
+  },
+  "train_seconds": 1581.1
+}
