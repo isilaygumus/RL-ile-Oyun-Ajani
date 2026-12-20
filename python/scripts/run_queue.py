@@ -26,6 +26,7 @@ Ayarlar projede seçilenlerdir (Q-öğrenme 1M adım; DQN ve PPO 200k adım, lr 
 from __future__ import annotations
 
 import argparse
+import os
 import platform
 import subprocess
 import sys
@@ -139,7 +140,10 @@ def main() -> int:
             print(f"\n== [{i}/{len(jobs)}] {name}  ({datetime.now():%H:%M})", flush=True)
             t0 = time.time()
             with open(logs / f"{name}.txt", "w", encoding="utf-8") as err:
-                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8", bufsize=1)
+                # Windows'ta alt süreç boruya yerel kodlamayla (cp1254) yazar: UTF-8'e zorla.
+                env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8",
+                                        errors="replace", bufsize=1, env=env)
                 for line in proc.stdout:
                     print(line, end="", flush=True)
                 code = proc.wait()
