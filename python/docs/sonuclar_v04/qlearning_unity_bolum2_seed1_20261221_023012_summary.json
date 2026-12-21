@@ -1,0 +1,61 @@
+{
+  "bolum": 2,
+  "method": "qlearning",
+  "features": [
+    "kus_hiz",
+    "boru1_dx",
+    "boru1_alt_dy",
+    "boru1_vy"
+  ],
+  "args": {
+    "backend": "unity",
+    "unity_exe": "/Users/minadeti/Desktop/flappy-python/Builds/FlappyBird_v0.4_mac.app",
+    "bolum": 2,
+    "seed": 1,
+    "steps": 1000000,
+    "max_steps": 10000,
+    "alpha": 0.1,
+    "gamma": 0.99,
+    "n_bins": 12,
+    "features": null,
+    "eps_start": 0.1,
+    "eps_end": 0.01,
+    "eps_decay": 0.5,
+    "eval_every": 50000,
+    "eval_episodes": 20,
+    "test_episodes": 100,
+    "tag": "",
+    "out": "results"
+  },
+  "seeds": {
+    "validation_start": 1000001,
+    "test_start": 2000001
+  },
+  "best_step": 800303,
+  "best_validation_score": 5.5,
+  "test_final": {
+    "episodes": 100,
+    "reward_mean": 3.02,
+    "reward_std": 4.422120703367504,
+    "length_mean": 688.95,
+    "length_std": 433.3132250579262,
+    "score_mean": 4.02,
+    "score_std": 4.422120703367505,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 2.5
+  },
+  "test_best": {
+    "episodes": 100,
+    "reward_mean": 3.27,
+    "reward_std": 4.6141087980237305,
+    "length_mean": 721.0,
+    "length_std": 463.7672047504224,
+    "score_mean": 4.27,
+    "score_std": 4.6141087980237305,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 3.0
+  },
+  "train_seconds": 1335.6
+}
