@@ -1,0 +1,63 @@
+{
+  "bolum": 3,
+  "algo": "dqn",
+  "method": "dqn-kartopsuz",
+  "args": {
+    "backend": "unity",
+    "unity_exe": "C:\\Users\\Işılay\\FlappyBird_v0.4_win\\flappybird.exe",
+    "bolum": 3,
+    "worker_id": 0,
+    "seed": 3,
+    "steps": 200000,
+    "max_steps": 10000,
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "buffer": 100000,
+    "learning_starts": 10000,
+    "batch": 64,
+    "train_freq": 4,
+    "target_update": 1000,
+    "explore_fraction": 0.2,
+    "eps_end": 0.01,
+    "net": "64,64",
+    "eval_every": 20000,
+    "eval_episodes": 20,
+    "test_episodes": 100,
+    "tag": "kartopsuz",
+    "hide_obs": [
+      "kartopu"
+    ],
+    "out": "results"
+  },
+  "seeds": {
+    "validation_start": 1000003,
+    "test_start": 2000003
+  },
+  "best_step": 180000,
+  "best_validation_score": 1.2,
+  "test_final": {
+    "episodes": 100,
+    "reward_mean": -0.13,
+    "reward_std": 0.8605260312768291,
+    "length_mean": 367.01,
+    "length_std": 67.8065422486442,
+    "score_mean": 0.87,
+    "score_std": 0.8605260312768291,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 1.0
+  },
+  "test_best": {
+    "episodes": 100,
+    "reward_mean": -0.36,
+    "reward_std": 0.6279677016721755,
+    "length_mean": 355.78,
+    "length_std": 47.0363238101763,
+    "score_mean": 0.64,
+    "score_std": 0.6279677016721755,
+    "truncated_rate": 0.0,
+    "success_rate": 0.0,
+    "score_median": 1.0
+  },
+  "train_seconds": 762.5
+}

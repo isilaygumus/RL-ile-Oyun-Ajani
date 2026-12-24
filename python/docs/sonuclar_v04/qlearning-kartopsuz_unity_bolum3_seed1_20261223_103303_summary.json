@@ -1,0 +1,60 @@
+{
+  "bolum": 3,
+  "method": "qlearning-kartopsuz",
+  "features": [
+    "kus_hiz",
+    "boru1_dx",
+    "boru1_alt_dy"
+  ],
+  "args": {
+    "backend": "unity",
+    "unity_exe": "C:\\Users\\Işılay\\FlappyBird_v0.4_win\\flappybird.exe",
+    "bolum": 3,
+    "seed": 1,
+    "steps": 1000000,
+    "max_steps": 10000,
+    "alpha": 0.1,
+    "gamma": 0.99,
+    "n_bins": 12,
+    "features": "temel",
+    "eps_start": 0.1,
+    "eps_end": 0.01,
+    "eps_decay": 0.5,
+    "eval_every": 50000,
+    "eval_episodes": 20,
+    "test_episodes": 100,
+    "tag": "kartopsuz",
+    "out": "results"
+  },
+  "seeds": {
+    "validation_start": 1000001,
+    "test_start": 2000001
+  },
+  "best_step": 1000000,
+  "best_validation_score": 11.25,
+  "test_final": {
+    "episodes": 100,
+    "reward_mean": 13.77,
+    "reward_std": 16.398974469044205,
+    "length_mean": 1762.36,
+    "length_std": 1647.418399873701,
+    "score_mean": 14.77,
+    "score_std": 16.398974469044205,
+    "truncated_rate": 0.0,
+    "success_rate": 0.05,
+    "score_median": 8.5
+  },
+  "test_best": {
+    "episodes": 100,
+    "reward_mean": 13.77,
+    "reward_std": 16.398974469044205,
+    "length_mean": 1762.36,
+    "length_std": 1647.418399873701,
+    "score_mean": 14.77,
+    "score_std": 16.398974469044205,
+    "truncated_rate": 0.0,
+    "success_rate": 0.05,
+    "score_median": 8.5
+  },
+  "train_seconds": 1695.9
+}
