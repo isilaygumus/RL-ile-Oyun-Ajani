@@ -28,6 +28,13 @@ BASELINES = ("random", "rule")
 METHOD_ORDER = ("random", "rule", "qlearning", "dqn", "double_dqn", "dueling_dqn", "ppo")
 LABELS = {"random": "Rastgele", "rule": "Kural tabanlı", "qlearning": "Q-öğrenme", "dqn": "DQN",
           "double_dqn": "Double DQN", "dueling_dqn": "Dueling DQN", "ppo": "PPO"}
+BOLUM_ADLARI = {1: "sabit borular", 2: "hareketli borular", 3: "kar topu"}
+
+
+def panel_title(backend: str, bolum: int, tek_ortam: bool) -> str:
+    ad = BOLUM_ADLARI.get(bolum)
+    baslik = f"{bolum}. bölüm" + (f" ({ad})" if ad else "")
+    return baslik if tek_ortam else f"{backend}, {baslik}"
 
 
 def base_method(method: str) -> str:
@@ -142,6 +149,7 @@ def plot(runs: list[Run], table: list[dict], out: str) -> list[str]:
     import matplotlib.pyplot as plt
 
     panels = sorted({(r.backend, r.bolum) for r in runs})
+    tek_ortam = len({r.backend for r in runs}) == 1
     palette = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     colors = dict(zip(METHOD_ORDER, palette))
     for i, m in enumerate(sorted({r.method for r in runs} - set(colors))):   # etiketli deneyler
@@ -163,7 +171,7 @@ def plot(runs: list[Run], table: list[dict], out: str) -> list[str]:
             n = sum(1 for r in mr if r.curve)
             ax.plot(x / 1000, y, color=color, label=f"{label(method)} ({n} tohum)")
             ax.fill_between(x / 1000, np.clip(y - s, 0, None), y + s, color=color, alpha=0.15)
-        ax.set_title(f"{backend}, {bolum}. bölüm")
+        ax.set_title(panel_title(backend, bolum, tek_ortam))
         ax.set_xlabel("Eğitim adımı (bin)")
         ax.set_ylabel("Doğrulamada geçilen boru")
         ax.grid(alpha=0.3)
@@ -184,8 +192,8 @@ def plot(runs: list[Run], table: list[dict], out: str) -> list[str]:
             pts = [r.test["score_mean"] for r in runs
                    if (r.backend, r.bolum, r.method) == (backend, bolum, t["method"])]
             ax.scatter(np.full(len(pts), i), pts, color="black", s=12, zorder=3)
-        ax.set_xticks(xs, [label(t["method"]) for t in rows], rotation=20)
-        ax.set_title(f"{backend}, {bolum}. bölüm")
+        ax.set_xticks(xs, [label(t["method"]) for t in rows], rotation=25, ha="right")
+        ax.set_title(panel_title(backend, bolum, tek_ortam))
         ax.set_ylabel("Test skoru (boru)")
         ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
@@ -202,12 +210,19 @@ def main() -> int:
     p.add_argument("--backend", choices=["mock", "unity"], default=None, help="yalnızca bu ortam")
     p.add_argument("--out", default="results/karsilastirma")
     p.add_argument("--no-plot", action="store_true")
+    p.add_argument("--bolum", type=int, nargs="+", default=None, help="yalnızca bu bölümler")
+    p.add_argument("--exclude", nargs="+", default=[],
+                   help="yöntem adında bu ifadelerden biri geçen koşuları çıkar (ör. kartopsuz)")
     p.add_argument("--esik", type=float, default=50, help="örnek verimliliği eşiği (doğrulama skoru)")
     args = p.parse_args()
 
     runs = load_runs(args.paths, args.which)
     if args.backend:
         runs = [r for r in runs if r.backend == args.backend]
+    if args.bolum:
+        runs = [r for r in runs if r.bolum in args.bolum]
+    if args.exclude:
+        runs = [r for r in runs if not any(x in r.method for x in args.exclude)]
     if not runs:
         print("Sonuç dosyası bulunamadı (*_summary.json veya baselines_*.csv).")
         return 1
