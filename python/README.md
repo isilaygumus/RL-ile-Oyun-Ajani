@@ -58,6 +58,36 @@ python scripts/run_baselines.py --bolum 1 --seeds 2000000 2000001 2000002   # ta
 python scripts/compare.py results/ --backend unity                            # tablo + grafikler
 ```
 
+## Ana sonuçlar (v0.4, Unity)
+
+Her bölüm × her yöntem 5 tohum (0–4); Q-öğrenme 1M adım, DQN ve PPO 200k adım (lr 1e-4).
+Sayılar **son modelin** test skoru (boru), tohum başına 100 test bölümü, koşular arası ortalama ± std.
+Taban çizgileri aynı test tohumlarında.
+
+| Yöntem | 1. bölüm (sabit) | 2. bölüm (hareketli boru) | 3. bölüm (kar topu) |
+|---|---|---|---|
+| Rastgele | 0.00 | 0.00 | 0.00 |
+| Kural tabanlı | 85.31 ± 4.94 | 20.10 ± 4.12 | 2.83 ± 0.47 |
+| Q-öğrenme | 76.89 ± 38.43 | 3.74 ± 1.82 | 3.01 ± 1.63 |
+| DQN | 42.18 ± 37.52 | 15.43 ± 18.61 | 2.21 ± 1.11 |
+| PPO | **90.18 ± 9.63** | **86.08 ± 14.18** | **5.14 ± 1.42** |
+
+Kar topu ablasyonu (3. bölüm, kar topu gözlemleri gizli): Q-öğrenme 6.05 ± 5.59, DQN 0.89 ± 0.56, PPO 2.18 ± 0.82.
+Kar topunu görmek PPO'ya yarıyor; Q-öğrenmeye yaramıyor (durum sayısı 15 552'ye çıkıyor, 1M adım yetmiyor).
+
+İstatistik (Kruskal-Wallis, Bonferroni düzeltmeli Mann-Whitney): 1. bölümde fark anlamlı değil (p = 0.073);
+2. bölümde PPO diğer ikisinden anlamlı olarak iyi.
+
+| Ne | Nerede |
+|---|---|
+| Ham sonuçlar (summary, eğri, son model) | `docs/sonuclar_v04/` |
+| Birleşik tablo ve grafikler | `docs/grafikler/v04_ana_*`, `docs/grafikler/v04_ablasyon_*` |
+| Taban çizgileri | `docs/taban_v04/` |
+| Eşit adım bütçesi (200k) | `docs/esit_butce.md` |
+| İstatistik testleri | `docs/grafikler/v04/istatistik.md` |
+| Gözlem sözleşmesi | `../docs/gozlem_sozlesmesi_v2.md` |
+| İstatistiği yeniden üretmek | `python scripts/analyze.py docs/sonuclar_v04 --out docs/grafikler/v04/istatistik` (scipy gerekir) |
+
 ## Kullanım
 
 ```powershell
