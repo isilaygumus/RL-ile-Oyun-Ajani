@@ -121,23 +121,30 @@ def pipe_sequence(env, seed, n_steps):
 
 def test_same_seed_same_pipe_sequence(env):
     # Unity'de ilk boru ~238. adımda, sonra ~100 adımda bir gelir.
-    a = pipe_sequence(env, 11, 800)
-    b = pipe_sequence(env, 11, 800)
-    assert len(a) >= 3
-    assert a == b
+    # 3. bölümde kural ajanı kar topuna erken çarpabilir: en az 3 boru görülen bir tohum aranır.
+    for seed in range(11, 31):
+        a = pipe_sequence(env, seed, 800)
+        b = pipe_sequence(env, seed, 800)
+        assert a == b, f"tohum {seed}: aynı tohum farklı boru dizisi verdi"
+        if len(a) >= 3:
+            return
+    pytest.fail("20 tohumun hiçbirinde 3 boru görülmedi")
 
 
 def test_passing_pipe_gives_score_reward(env):
     from flappy_rl import RuleAgent
 
     agent = RuleAgent()
-    obs, _ = env.reset(seed=0)
-    for _ in range(1000):
-        obs, reward, terminated, truncated, _ = env.step(agent.act(obs))
-        assert not terminated, "kural ajanı ilk borudan önce çarptı"
-        if reward >= 1.0:
-            return
-    pytest.fail("1000 adımda hiç boru geçilmedi (skor ödülü gelmedi)")
+    # 3. bölümde kar topu yüzünden bazı tohumlarda ilk boruya varılamaz: birkaç tohum denenir.
+    for seed in range(20):
+        obs, _ = env.reset(seed=seed)
+        for _ in range(1000):
+            obs, reward, terminated, truncated, _ = env.step(agent.act(obs))
+            if reward >= 1.0:
+                return
+            if terminated or truncated:
+                break
+    pytest.fail("20 tohumun hiçbirinde boru geçilmedi (skor ödülü gelmedi)")
 
 
 def test_reset_mid_episode_restarts_cleanly(env):
